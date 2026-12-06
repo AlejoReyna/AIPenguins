@@ -26,7 +26,7 @@ import zlib
 
 from . import cast as cast_mod
 from . import rooms as rooms_mod
-from . import safety
+from . import cues, safety
 from . import spend as spend_mod
 
 logger = logging.getLogger('bots.config')
@@ -483,6 +483,7 @@ def _cast_bot(index, raw, card, catalog):
     username, password = _credentials(index, raw)
     nickname = card.nickname or raw.get('nickname') or str(username)
     room = card.home_room if card.home_room is not None else raw.get('room')
+    room = cues.staged_room(card.username) or room  # posted for a recorded scene
     if isinstance(room, bool) or not isinstance(room, int) or room <= 0:
         raise ConfigError(f'{where}: no home_room in the card and no usable room in the Secret entry')
     home = catalog.get(room)

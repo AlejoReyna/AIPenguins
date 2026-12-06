@@ -11,7 +11,7 @@ import random
 import re
 import time
 
-from . import as2, igloo_invite, spend, text
+from . import as2, cues, igloo_invite, spend, text
 from .cast import may_enter_igloo
 from .session import RoomChangeError
 
@@ -168,6 +168,9 @@ class Travel:
         card = session.bot.card
         if card is None or card.wander_home_share >= 1:
             raise TravelDenied('fixed')
+        staged = cues.staged_room(session.bot.username)
+        if staged is not None and (igloo or int(target) != staged):
+            raise TravelDenied('fixed')  # posted for a recorded scene
         if igloo and not may_enter_igloo(session.bot):
             raise TravelDenied('fixed')
         room = None if igloo else self.config.catalog.get(target)

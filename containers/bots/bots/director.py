@@ -16,7 +16,7 @@ import re
 import time
 import zlib
 
-from . import actions, as2, metrics, spend, text
+from . import actions, as2, cues, metrics, spend, text
 from .brain import Brain, asks_about_ai
 from .provider import SimulatedProvider
 from .recall import wants_forget
@@ -112,6 +112,9 @@ class Director:
         self._snowball_until = 0.0
         self.travel = None
         self.events = None
+        self.cues = cues.CUES
+        self._cue_quiet = OrderedDict()  # (room, human id) -> monotonic time the cast may answer again
+        self.staged_rooms = frozenset(cues.staged().values())
         if config.life.enabled:
             from .travel import Travel
             from .events import Events
@@ -366,6 +369,10 @@ class Director:
         if pending:
             pending.cancel()  # a speaking human gets a reply, not a delayed second hello
         message = str(message)
+        if await self._play_cue(room, sender, message) or room in self.staged_rooms:
+            return  # a staged room only answers its cues: nothing improvised on camera
+        if self.clock() < self._cue_quiet.get((room, sender), float('-inf')):
+            return  # the human's reaction to a cue is the end of the scene
         speakers = self.responders(room, sender, message)
         forget = bool(self.recall and wants_forget(message))
         if not speakers and forget:
@@ -406,6 +413,27 @@ class Director:
             if not self._enqueue(turn):
                 await speaker.metrics.skipped(speaker.index, metrics.SKIP_DIALOGUE_QUEUE)
 
+    async def _play_cue(self, room, sender, message):
+        """Fixed lines for a recorded scene, in order, without the model. True if played."""
+        for cue in self.cues:
+            if not cue.matches(room, message):
+                continue
+            present = {s.bot.username.lower(): s for s in self.active(room)}
+            if any(name not in present for name in cue.performers):
+                return False
+            thread = Thread(self.clock(), True)
+            self._remember(self._threads, (room, sender), thread)
+            for username, line in cue.lines:
+                speaker = present[username]
+                self._wake(speaker)
+                if not self._enqueue(Turn(room, (speaker,), (speaker.conn,), sender, message[:300],
+                                          kind='cue', local=line, thread=thread)):
+                    await speaker.metrics.skipped(speaker.index, metrics.SKIP_DIALOGUE_QUEUE)
+            self._remember(self._cue_quiet, (room, sender), self.clock() + cue.quiet_seconds)
+            logger.info('cue %s played in room %s', cue.name, room)
+            return True
+        return False
+
     def _wake(self, speaker):
         life = getattr(speaker.behavior, 'life', None)
         if life is not None and life.afk:
@@ -421,7 +449,8 @@ class Director:
         return f'Ahora no se donde esta {target.bot.nickname}.'
 
     def member_added(self, room, player_id):
-        if self._closed or not self.hears(room) or not self.is_human(room, player_id):
+        if (self._closed or not self.hears(room) or not self.is_human(room, player_id)
+                or room in self.staged_rooms):
             return
         key, now = (room, player_id), self.clock()
         if key in self.greetings:
@@ -853,7 +882,7 @@ class Director:
 
     def scene(self, room):
         state = self.rooms.get(room)
-        if self._closed or not self.conversation_ready(room):
+        if self._closed or room in self.staged_rooms or not self.conversation_ready(room):
             return False
         candidates = [s for s in self.active(room) if self.conversation_ready(room, (s,))]
         if (not self.world.has_humans(room) or len(candidates) < 2
