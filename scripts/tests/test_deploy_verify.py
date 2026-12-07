@@ -52,6 +52,69 @@ class CheckImagesTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'containers not found'):
             run_check([pod('web-new', 'sha256:new', terminating=True)])
 
+    def test_migrated_image_with_same_node_content_and_manifest_repodigest_passes(self):
+        migrated_pod = {
+            'metadata': {'name': 'postgres-0', 'labels': {'app': 'web'}},
+            'spec': {
+                'nodeName': 'alexis',
+                'containers': [{'name': 'web', 'image': 'ghcr.io/alejoreyna/clubpenguinfork/web:web-new'}],
+            },
+            'status': {'containerStatuses': [{
+                'name': 'web',
+                'image': 'acr.azurecr.io/clubpenguin/web:web-new',
+                'imageID': 'acr.azurecr.io/clubpenguin/web@sha256:old-registry-digest',
+                'ready': True,
+            }]},
+        }
+        nodes = [{
+            'metadata': {'name': 'alexis'},
+            'status': {'images': [{
+                'names': [
+                    'acr.azurecr.io/clubpenguin/web@sha256:old-registry-digest',
+                    'ghcr.io/alejoreyna/clubpenguinfork/web@sha256:new',
+                    'ghcr.io/alejoreyna/clubpenguinfork/web:web-new',
+                ],
+            }]},
+        }]
+
+        def fake_kubectl(_cfg, *args, **_kwargs):
+            if 'nodes' in args:
+                return FakeKubectl(nodes)
+            return FakeKubectl([migrated_pod])
+
+        with patch.object(deploy, 'kubectl', side_effect=fake_kubectl), \
+             patch.object(deploy, 'expected_images', return_value=EXPECTED):
+            self.assertIn('1 containers match', deploy.check_images({}, MANIFEST))
+
+    def test_unrelated_node_image_with_manifest_digest_does_not_mask_mismatch(self):
+        stale_pod = {
+            'metadata': {'name': 'web-0', 'labels': {'app': 'web'}},
+            'spec': {'nodeName': 'alexis'},
+            'status': {'containerStatuses': [{
+                'name': 'web',
+                'image': 'ghcr.io/alejoreyna/clubpenguinfork/web:web-new',
+                'imageID': 'acr.azurecr.io/clubpenguin/web@sha256:old-different-image',
+                'ready': True,
+            }]},
+        }
+        nodes = [{
+            'metadata': {'name': 'alexis'},
+            'status': {'images': [
+                {'names': ['acr.azurecr.io/clubpenguin/web@sha256:old-different-image']},
+                {'names': ['ghcr.io/alejoreyna/clubpenguinfork/web@sha256:new']},
+            ]},
+        }]
+
+        def fake_kubectl(_cfg, *args, **_kwargs):
+            if 'nodes' in args:
+                return FakeKubectl(nodes)
+            return FakeKubectl([stale_pod])
+
+        with patch.object(deploy, 'kubectl', side_effect=fake_kubectl), \
+             patch.object(deploy, 'expected_images', return_value=EXPECTED):
+            with self.assertRaisesRegex(RuntimeError, 'digest differs'):
+                deploy.check_images({}, MANIFEST)
+
 
 if __name__ == '__main__':
     unittest.main()
