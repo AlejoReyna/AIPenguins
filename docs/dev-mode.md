@@ -108,7 +108,7 @@ Con `LAB_PARTY_ENABLED=true` (activado por defecto en `glaciar-dev.py`), un juga
 autorizado en la **disco (sala 120)** escribe `/party` en el chat. El servidor valida
 cupo (6 bots en la pista) y publica la escena en el volumen compartido
 `/var/lib/lab-party/scene.json`. El servicio de bots ejecuta la coreografía: cinco
-invitadas con bikini y peluca, coqueteo por turnos, círculo al bailar el invocador y
+invitadas con vestido de fiesta y peluca, coqueteo por turnos, círculo al bailar el invocador y
 emotes de cariño escalonados (`u#se` 1, 3 y 4).
 
 **Primera vez (cuentas e inventario):**
