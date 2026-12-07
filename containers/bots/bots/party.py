@@ -4,6 +4,7 @@ import json
 import logging
 import math
 import os
+import time
 from pathlib import Path
 
 from . import actions, spacing
@@ -22,6 +23,9 @@ EMOTE_MUSIC = 4
 AFFECTION_EMOTES = (EMOTE_HEART, EMOTE_FLOWER, EMOTE_MUSIC)
 EMOTE_VISIBLE_SECONDS = 5.5
 EMOTE_GAP = (7.0, 13.0)
+ACTIVE_STATUSES = ('requested', 'arriving', 'ready', 'dancing')
+# Requests older than this (by wall clock) are left over from a previous run.
+REQUEST_MAX_AGE = 30.0
 
 RADIUS_X = 58
 RADIUS_Y = 38
@@ -78,9 +82,10 @@ GUESTS = (
 class PartySignal:
     """Polls the JSON bus the world server writes."""
 
-    def __init__(self, path, clock):
+    def __init__(self, path, clock, wall=time.time):
         self.path = Path(path)
         self.clock = clock
+        self.wall = wall
         self._generation = 0
 
     def read(self):
@@ -90,14 +95,42 @@ class PartySignal:
             return None
         return data if isinstance(data, dict) else None
 
-    def write(self, patch):
+    def write(self, patch, scene_id=None):
+        """Merge ``patch``; with ``scene_id``, only while that scene still owns the bus.
+
+        A scene that ended (or was replaced by a newer ``/party``) must not overwrite
+        the next scene's status with its own ``done``/``cancelled``.
+        """
         document = self.read() or {}
+        if scene_id is not None and document.get('scene_id') != scene_id:
+            return False
         document.update(patch)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.path.with_suffix('.tmp')
         payload = json.dumps(document, separators=(',', ':'), sort_keys=True)
         tmp.write_text(payload + '\n', encoding='utf-8')
         os.replace(tmp, self.path)
+        return True
+
+    def recover(self):
+        """At startup: a scene a previous bots process left active can never finish."""
+        document = self.read()
+        if not document:
+            return
+        self._generation = int(document.get('generation', 0))
+        status = document.get('status')
+        if status == 'requested' and not self._expired(document):
+            self._generation -= 1  # a fresh request made while we restarted: still serve it
+        elif status in ACTIVE_STATUSES:
+            logger.warning('party: dropping scene %s left %s by a previous run',
+                           document.get('scene_id'), status)
+            self.write({'status': 'cancelled', 'cancel_reason': 'bots_restart'})
+
+    def _expired(self, document):
+        requested = document.get('requested_wall')
+        if not isinstance(requested, (int, float)):
+            return True
+        return self.wall() - requested > REQUEST_MAX_AGE
 
     def fresh_request(self):
         document = self.read()
@@ -109,6 +142,11 @@ class PartySignal:
         if document.get('status') != 'requested':
             return None
         self._generation = generation
+        if self._expired(document):
+            logger.warning('party: ignoring stale request %s', document.get('scene_id'))
+            self.write({'status': 'failed', 'failed_reason': 'stale'},
+                       scene_id=document.get('scene_id'))
+            return None
         return document
 
 
@@ -151,6 +189,13 @@ class PartyScene:
         self._guest_sessions = []
 
     @property
+    def scene_id(self):
+        return self.document.get('scene_id')
+
+    def _publish(self, patch):
+        return self.signal.write(patch, scene_id=self.scene_id)
+
+    @property
     def invoker_id(self):
         return int(self.document['invoker_id'])
 
@@ -163,6 +208,11 @@ class PartyScene:
                 sessions.append((spec, session))
         return sessions
 
+    def missing_guests(self):
+        online = {s.bot.username.casefold() for s in self.manager.sessions
+                  if getattr(s, 'conn', None) is not None and s.player_id is not None}
+        return [spec['username'] for spec in GUESTS if spec['username'] not in online]
+
     def snapshot_invoker(self):
         member = next((m for m in self.manager.world.members(DISCO_ROOM) if m.id == self.invoker_id), None)
         if member is None or member.x is None or member.y is None:
@@ -172,12 +222,19 @@ class PartyScene:
 
     async def run(self):
         try:
-            self.signal.write({'status': 'arriving', 'scene_id': self.document['scene_id']})
+            self._publish({'status': 'arriving'})
+            missing = self.missing_guests()
+            if missing:
+                logger.warning('party: guest sessions not configured or offline: %s '
+                               '(run the work bots with scripts/prepare-party-guests.py)',
+                               ', '.join(missing))
+                await self._fail('missing_guests')
+                return
             if not await self._spawn_guests():
                 await self._fail('spawn')
                 return
             await self._flirt_phase()
-            self.signal.write({'status': 'ready'})
+            self._publish({'status': 'ready'})
             await self._watch_invoker()
         except asyncio.CancelledError:
             raise
@@ -192,8 +249,11 @@ class PartyScene:
         spawn_tasks = []
         for index, (spec, session) in enumerate(guests):
             spawn_tasks.append(self._bring_guest(session, spec, invoker, index))
-        results = await asyncio.gather(*spawn_tasks, return_exceptions=True)
         self._guest_sessions = [session for (_, session) in guests]
+        results = await asyncio.gather(*spawn_tasks, return_exceptions=True)
+        for (spec, _), result in zip(guests, results):
+            if result is not True:
+                logger.warning('party: guest %s could not join the disco: %r', spec['username'], result)
         return all(result is True for result in results)
 
     async def _bring_guest(self, session, spec, invoker, index):
@@ -236,7 +296,7 @@ class PartyScene:
     async def _watch_invoker(self):
         while not self._closed:
             if self.manager.world.human_room(self.invoker_id) != DISCO_ROOM:
-                self.signal.write({'status': 'cancelled', 'cancel_reason': 'invoker_left'})
+                self._publish({'status': 'cancelled', 'cancel_reason': 'invoker_left'})
                 return
             generation = self.manager.world.human_dance_generation(self.invoker_id)
             if generation > self._processed_dance_gen:
@@ -257,7 +317,7 @@ class PartyScene:
             moves.append(self._walk_and_dance(session, spot))
         await asyncio.gather(*moves)
         self._dancing = True
-        self.signal.write({'status': 'dancing'})
+        self._publish({'status': 'dancing'})
         if self._emote_task is None or self._emote_task.done():
             self._emote_task = asyncio.create_task(self._emote_loop(), name='party-emotes')
 
@@ -289,10 +349,10 @@ class PartyScene:
             turn += 1
 
     async def _fail(self, reason):
-        self.signal.write({'status': 'failed', 'failed_reason': reason})
-        await self._cleanup()
+        self._publish({'status': 'failed', 'failed_reason': reason})
+        await self._cleanup(final=None)
 
-    async def _cleanup(self):
+    async def _cleanup(self, final='done'):
         if self._closed:
             return
         self._closed = True
@@ -302,11 +362,14 @@ class PartyScene:
             await asyncio.gather(self._emote_task, return_exceptions=True)
         for session in self._guest_sessions:
             await self._resume_autonomy(session)
-        self.signal.write({'status': 'done', 'ended_at': self.clock()})
+        if final is not None:
+            document = self.signal.read() or {}
+            if document.get('scene_id') == self.scene_id and document.get('status') in ACTIVE_STATUSES:
+                self._publish({'status': final, 'ended_at': self.clock()})
 
     async def cancel(self):
-        await self._cleanup()
-        self.signal.write({'status': 'cancelled', 'cancel_reason': 'shutdown'})
+        self._publish({'status': 'cancelled', 'cancel_reason': 'shutdown'})
+        await self._cleanup(final=None)
 
     async def _pause_autonomy(self, session):
         if session.behavior.life is not None:
@@ -359,6 +422,8 @@ class PartyCoordinator:
     def start(self):
         if os.environ.get('LAB_PARTY_ENABLED', '').lower() not in ('1', 'true', 'yes'):
             return
+        self.party_signal.recover()
+        logger.info('party: watching %s', self.party_signal.path)
         self._poll = asyncio.create_task(self._poll_loop(), name='party-poll')
 
     async def close(self):
@@ -374,17 +439,28 @@ class PartyCoordinator:
     async def _poll_loop(self):
         while True:
             document = self.party_signal.fresh_request()
-            if document is not None and self._task is None:
-                self._scene = PartyScene(self.manager, self.party_signal, document, self.clock, self.rng)
-                self._task = asyncio.create_task(self._run_scene(), name='party-scene')
+            if document is not None:
+                # The world server only replaces a scene it judged stale; follow it.
+                if self._task is not None:
+                    self._task.cancel()
+                    await asyncio.gather(self._task, return_exceptions=True)
+                logger.info('party: scene %s requested by %s', document.get('scene_id'),
+                            document.get('invoker_id'))
+                scene = PartyScene(self.manager, self.party_signal, document, self.clock, self.rng)
+                self._scene = scene
+                self._task = asyncio.create_task(self._run_scene(scene), name='party-scene')
             await asyncio.sleep(0.35)
 
-    async def _run_scene(self):
+    async def _run_scene(self, scene):
         try:
-            await self._scene.run()
+            await scene.run()
+        except Exception:
+            logger.exception('party: scene %s crashed', scene.scene_id)
+            scene._publish({'status': 'failed', 'failed_reason': 'error'})
         finally:
-            self._scene = None
-            self._task = None
+            if self._scene is scene:
+                self._scene = None
+                self._task = None
 
     def on_human_move(self, player_id):
         scene = self._scene
