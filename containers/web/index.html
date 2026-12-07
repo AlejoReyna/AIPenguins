@@ -37,7 +37,10 @@
   #game{width:min(100cqw,158.333333cqh);aspect-ratio:760 / 480;max-height:100cqh;flex-shrink:0;
        overflow:hidden;background:#00529b;touch-action:none;-webkit-touch-callout:none;user-select:none}
   /* Recorta el marco del SWF; escala desde abajo para ocultar el borde blanco inferior. */
-  ruffle-player{display:block;width:100%;height:100%;background:#00529b;transform-origin:bottom center;
+  /* El <input> oculto con el que Ruffle abre el teclado hereda user-select de #game: en WebKit móvil un campo
+     bajo user-select:none no recibe texto. El lienzo no se selecciona de todos modos. */
+  ruffle-player{-webkit-user-select:text;user-select:text;
+       display:block;width:100%;height:100%;background:#00529b;transform-origin:bottom center;
        transform:scale(1.012);clip-path:inset(1.25% .789474% .789474% .789474% round .526316% / .833334%)}
 
   #estado{position:absolute;top:calc(var(--bar-h) + 12px);left:50%;transform:translateX(-50%);z-index:2;width:max-content;max-width:88%;
@@ -630,8 +633,11 @@
     // idioma cuando las etiquetas cambian el ancho; «es» es el de respaldo.
     const VISTAS_LOGIN = {
       // Formulario: etiquetas, campos, casillas, botón y enlaces; «Volver» abajo si se ve.
-      newplayer: {es: [184, 85, 521, 447], en: [218, 85, 521, 447]},
-      'newplayer-noback': {es: [184, 85, 521, 388], en: [218, 85, 521, 384]},
+      // Medido en el login.swf del cliente 2017: sus etiquetas y casillas son más anchas que las
+      // del login anterior («Nombre del pingüino:» empieza en x≈155 y «Remember me on this
+      // computer» acaba en x≈539).
+      newplayer: {es: [150, 54, 524, 452], en: [197, 54, 543, 452]},
+      'newplayer-noback': {es: [150, 54, 524, 402], en: [197, 54, 543, 402]},
       // Tarjeta del pingüino guardado + contraseña.
       playerlogin: {es: [116, 43, 601, 449]},
       // Las tarjetas llegan medidas desde el juego (dependen de cuántas hay); esto es el enlace
@@ -1066,6 +1072,55 @@
     avisoEstado.classList.toggle('on', !!texto);
   };
 
+  // iOS solo muestra el teclado si focus() ocurre DENTRO de un gesto del usuario (touchend/click). Ruffle
+  // enfoca su <input> oculto cuando el juego enfoca un campo de texto (p. ej. el login enfoca «Nombre del
+  // pingüino» al abrir) y lo hace fuera de un gesto: iOS lo deja enfocado pero sin teclado, y como el
+  // campo del juego ya tiene el foco, tocarlo no vuelve a pedirlo: parece que no se puede escribir.
+  // Aquí, en cada toque, si ese input es el elemento activo, el foco pasa al contenedor de Ruffle y vuelve al
+  // input dentro del gesto (el mismo recorrido que hace Ruffle al cerrar y abrir el teclado). Un blur()
+  // directo NO sirve: Ruffle deja de recibir las teclas.
+  // Además, tras el touchend iOS lanza mousedown/mouseup/click sintéticos y el mousedown sobre un lienzo que no
+  // se puede enfocar le quita el foco al input: el teclado salía mientras el dedo estaba puesto y se cerraba al
+  // soltar. Ese mousedown se cancela (solo justo después de un toque con el teclado pedido) y el click vuelve a
+  // enfocar si aun así se perdió. No lee ni envía lo escrito.
+  function puenteTeclado(player, escenario, ahora = () => Date.now()) {
+    let ultimoToque = -Infinity, teniaTeclado = false;
+    const reciente = () => ahora() - ultimoToque < 700;
+    const piezas = () => {
+      const raiz = player.shadowRoot;
+      const entrada = raiz && raiz.getElementById('virtual-keyboard');
+      const contenedor = raiz && raiz.getElementById('container');
+      return entrada && contenedor ? {raiz, entrada, contenedor} : null;
+    };
+    const llevarFoco = ({entrada, contenedor}) => {
+      contenedor.focus({preventScroll: true});
+      entrada.focus({preventScroll: true});
+    };
+    const enfocar = () => {
+      const p = piezas();
+      if (!p || p.raiz.activeElement !== p.entrada) return false;   // el juego no quiere teclado ahora
+      llevarFoco(p);
+      return true;
+    };
+    escenario.addEventListener('touchend', () => { ultimoToque = ahora(); teniaTeclado = enfocar(); },
+                               {capture: true, passive: true});
+    // Si Ruffle enfocó su input después del touchend (primer toque en un campo, con el teclado cerrado),
+    // el mousedown sintético también se cancela y el click, que sigue siendo parte del gesto, lo pide.
+    const pidioTeclado = () => { const p = piezas(); return !!p && p.raiz.activeElement === p.entrada; };
+    escenario.addEventListener('mousedown', evento => {
+      if (!reciente()) return;
+      if (!teniaTeclado && pidioTeclado()) teniaTeclado = 'tarde';
+      if (teniaTeclado) evento.preventDefault();
+    }, {capture: true});
+    escenario.addEventListener('click', () => {
+      if (!reciente()) { enfocar(); return; }   // sin toque previo (navegadores sin touchend)
+      if (teniaTeclado === 'tarde' || (!teniaTeclado && pidioTeclado())) { teniaTeclado = true; llevarFoco(piezas()); return; }
+      const p = teniaTeclado && piezas();
+      if (p && p.raiz.activeElement !== p.entrada) llevarFoco(p);
+    }, {capture: true});
+    return true;
+  }
+
   // Carga el juego a la primera, sin lobby: el cliente ES la interfaz.
   window.addEventListener('load', async () => {
     try {
@@ -1096,6 +1151,7 @@
       player.id = 'penguin-player';
       player.style.backgroundColor = '#00529b';
       document.getElementById('game').appendChild(player);
+      puenteTeclado(player, document.getElementById('game'));
       loginDiagAttachPlayer(player);
       player.ruffle().addFSCommandHandler((command, payload) => {
         if (typeof command === 'string' && command.toLowerCase() === 'glaciarlogin') {

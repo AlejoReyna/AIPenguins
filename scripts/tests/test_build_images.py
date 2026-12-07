@@ -49,7 +49,8 @@ class CopyMediaTreeTests(unittest.TestCase):
 
             def fake_run(cmd, **_kwargs):
                 out_idx = cmd.index('--output') + 1
-                Path(cmd[out_idx]).write_bytes(b'patched-glaciar-engine')
+                patched = b'patched-mobile-login' if cmd[1].endswith('build_login.py') else b'patched-glaciar-engine'
+                Path(cmd[out_idx]).write_bytes(patched)
                 return subprocess.CompletedProcess(cmd, 0)
 
             with mock.patch.object(build_puffle_client, 'ROOT', temp_path), \
@@ -61,13 +62,45 @@ class CopyMediaTreeTests(unittest.TestCase):
                 build_puffle_client.main()
 
             mock_ffdec.assert_called_once_with(temp_path)
-            mock_run.assert_called_once()
+            self.assertEqual(mock_run.call_count, 2)
             self.assertEqual((output / 'engine.swf').read_bytes(), b'patched-glaciar-engine')
             build_json = json.loads((output / 'build.json').read_text())
             self.assertEqual(
                 build_json['engine.swf'],
                 hashlib.sha256(b'patched-glaciar-engine').hexdigest(),
             )
+
+            # The phone login is patched too (the page frames each login view from its reports);
+            # create.swf is still copied as is.
+            login_cmd = mock_run.call_args_list[1].args[0]
+            self.assertTrue(login_cmd[1].endswith('experiments/puffle_sim/client/build_login.py'))
+            self.assertEqual(login_cmd[login_cmd.index('--login') + 1], str(vendor_client / 'login.swf'))
+            self.assertEqual((output / 'login.swf').read_bytes(), b'patched-mobile-login')
+            self.assertEqual(build_json['login.swf'], hashlib.sha256(b'patched-mobile-login').hexdigest())
+            self.assertEqual((output / 'create.swf').read_bytes(), b'create-bytes')
+
+    def test_build_puffle_client_with_client_dir_copies_the_already_patched_swfs(self):
+        with tempfile.TemporaryDirectory() as temp:
+            temp_path = Path(temp)
+            client = temp_path / 'client'
+            client.mkdir()
+            for name in ('engine.swf', 'login.swf', 'create.swf'):
+                (client / name).write_bytes(name.encode())
+            output = temp_path / 'out'
+            with mock.patch.object(build_puffle_client, 'ROOT', temp_path), \
+                    mock.patch.object(build_puffle_client.subprocess, 'run') as mock_run, \
+                    mock.patch.object(sys, 'argv', ['build-puffle-client.py', '--output', str(output),
+                                                    '--client-dir', str(client)]):
+                (temp_path / 'production/puffle').mkdir(parents=True)
+                (temp_path / 'experiments/puffle_sim/assets').mkdir(parents=True)
+                build_puffle_client.main()
+            mock_run.assert_not_called()
+            for name in ('engine.swf', 'login.swf', 'create.swf'):
+                self.assertEqual((output / name).read_bytes(), name.encode())
+
+    def test_web_image_serves_the_patched_login_beside_the_patched_engine(self):
+        source = (ROOT / 'scripts/build-images.py').read_text()
+        self.assertIn("shutil.copy2(Path(client_dir) / 'login.swf', engine.with_name('login.swf'))", source)
 
 
 if __name__ == '__main__':

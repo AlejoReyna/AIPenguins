@@ -16,6 +16,9 @@ from build_engine import FFDEC_SHA256, sha256  # noqa: E402
 
 
 LOGIN_SHA256 = '297f751d2db35ebb5d88050c37eab2e1868ddc1b7cc9633240c099719b676349'
+# The 2017 client (vanilla-media, booted through club_penguin.swf) ships its own login.swf. It has
+# no start banner of its own (the site showed it), so the banner patch does not apply there.
+LOGIN_2017_SHA256 = '61bdb6b814fb4a9fca4d57fe3820c32554334157cea7bfa55e9e34358de22f7d'
 CLASS_PATH = 'scripts/__Packages/com/clubpenguin/login/views/ViewManager.as'
 CLASS_NAME = '/__Packages/com/clubpenguin/login/views/ViewManager'
 
@@ -24,10 +27,6 @@ PATCHES = [
     # The page reports which view is showing from the moment the views exist.
     ('      this.initViews();\n      this.showInitialView();',
      '      this.initViews();\n      this.setupGlaciarLoginReport();\n      this.showInitialView();'),
-    # First view on a phone: the form (or the saved penguins), not the banner.
-    ('      else\n      {\n         this.showView(this._startScreen);',
-     '      else if(this.glaciarSkipStart())\n      {\n         this.glaciarFirstView();\n      }\n'
-     '      else\n      {\n         this.showView(this._startScreen);'),
     # "Back", forgetting the last saved penguin, or an empty list never return to the banner.
     ('   function gotoStart()\n   {\n',
      '   function gotoStart()\n   {\n      if(this.glaciarSkipStart())\n      {\n'
@@ -47,13 +46,22 @@ PATCHES = [
      '      Object(_loc2_).note_mc._visible = !this.glaciarSkipStart();'),
 ]
 INSERTION = '   function getQueryParams(queryString)\n'
+# First view on a phone: the form (or the saved penguins), not the banner (legacy login.swf only).
+START_BANNER_PATCH = (
+    '      else\n      {\n         this.showView(this._startScreen);',
+    '      else if(this.glaciarSkipStart())\n      {\n         this.glaciarFirstView();\n      }\n'
+    '      else\n      {\n         this.showView(this._startScreen);')
+PATCHES_BY_SOURCE = {
+    LOGIN_SHA256: PATCHES[:1] + [START_BANNER_PATCH] + PATCHES[1:],
+    LOGIN_2017_SHA256: PATCHES,
+}
 
 
-def patch_source(source, methods):
-    for original, _ in PATCHES + [(INSERTION, None)]:
+def patch_source(source, methods, patches=PATCHES_BY_SOURCE[LOGIN_SHA256]):
+    for original, _ in patches + [(INSERTION, None)]:
         if source.count(original) != 1:
             raise SystemExit('Unexpected script structure; refusing to patch')
-    for original, replacement in PATCHES:
+    for original, replacement in patches:
         source = source.replace(original, replacement, 1)
     return source.replace(INSERTION, methods + INSERTION, 1)
 
@@ -64,7 +72,8 @@ def main():
     parser.add_argument('--login', required=True, type=Path, help='original login.swf')
     parser.add_argument('--output', required=True, type=Path, help='new SWF path; must not exist')
     args = parser.parse_args()
-    if sha256(args.login) != LOGIN_SHA256 or sha256(args.ffdec) != FFDEC_SHA256:
+    patches = PATCHES_BY_SOURCE.get(sha256(args.login))
+    if patches is None or sha256(args.ffdec) != FFDEC_SHA256:
         raise SystemExit('Unexpected source SWF or FFDec jar; refusing to patch')
     if args.output.exists():
         raise SystemExit('Output exists; refusing to overwrite')
@@ -77,7 +86,7 @@ def main():
                        check=True, stdout=subprocess.DEVNULL, timeout=120)
         source = (tmp / 'export' / CLASS_PATH).read_text(encoding='utf-8')
         modified = tmp / 'ViewManager.as'
-        modified.write_text(patch_source(source, methods), encoding='utf-8')
+        modified.write_text(patch_source(source, methods, patches), encoding='utf-8')
         output = tmp / 'login.swf'
         subprocess.run(java + ['-replace', str(args.login.resolve()), str(output), CLASS_NAME, str(modified)],
                        check=True, stdout=subprocess.DEVNULL, timeout=120)

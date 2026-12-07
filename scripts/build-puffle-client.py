@@ -68,7 +68,17 @@ def main():
                 '--engine', str(client / 'engine.swf'),
                 '--output', str(args.output / 'engine.swf'),
             ], check=True, cwd=ROOT)
-        for name in ('login.swf', 'create.swf'):
+            # Phones need the patched login: it tells the page which view is showing so the form
+            # is framed whole (labels included) instead of cut by the portrait crop.
+            subprocess.run([
+                sys.executable,
+                str(ROOT / 'experiments/puffle_sim/client/build_login.py'),
+                '--ffdec', str(jar),
+                '--login', str(client / 'login.swf'),
+                '--output', str(args.output / 'login.swf'),
+            ], check=True, cwd=ROOT)
+        copied = ('login.swf', 'create.swf') if args.client_dir is not None else ('create.swf',)
+        for name in copied:
             target = args.output / name
             target.write_bytes((client / name).read_bytes())
     with zipfile.ZipFile(args.output / 'companion.zip', 'w', zipfile.ZIP_DEFLATED) as archive:
