@@ -288,6 +288,8 @@ resource "kubernetes_deployment_v1" "runtime" {
               PUFFLE_ENABLED         = tostring(var.puffle_enabled)
               PUFFLE_SECRET_FILE     = "/etc/puffle/secret"
               PUFFLE_ALLOWED_PLAYERS = join(",", var.puffle_allowed_players)
+            } : {}, each.key == "dash" ? {
+              PLAY_URL = "https://${var.public_hostname}"
             } : {})
             content {
               name  = env.key
