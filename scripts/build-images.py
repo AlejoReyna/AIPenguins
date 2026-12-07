@@ -86,6 +86,7 @@ def main():
     commit = subprocess.run(['git', '-C', str(root), 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
     stub_dir = None
     media_copy_dir = None
+    ephemeral_checkout = None
     try:
         for component in selected:
             spec = release.COMPONENTS[component]
@@ -100,17 +101,22 @@ def main():
                                    check=True, cwd=root)
                 else:
                     media_path = (root / contexts['media']).resolve()
-                    temp_parent = media_path.parent if args.ephemeral_media else None
-                    media_copy_dir = media_copy_dir or tempfile.mkdtemp(prefix='cp-web-media-', dir=temp_parent)
-                    copy_root = Path(media_copy_dir) / 'vanilla'
-                    if not copy_root.is_dir():
-                        if args.ephemeral_media:
-                            if media_path != root / 'vendor/vanilla-media':
-                                raise SystemExit('Ephemeral media must be a local vendor checkout.')
-                            media_path.rename(copy_root)
-                            shutil.rmtree(copy_root / '.git')
-                        else:
+                    if args.ephemeral_media:
+                        if media_path != root / 'vendor/vanilla-media':
+                            raise SystemExit('Ephemeral media must be a local vendor checkout.')
+                        copy_root = media_path
+                        prepare_media = ephemeral_checkout is None
+                        ephemeral_checkout = media_path
+                        if prepare_media:
+                            # The client builder also reads assets at this checkout path.
+                            shutil.rmtree(media_path / '.git')
+                    else:
+                        media_copy_dir = media_copy_dir or tempfile.mkdtemp(prefix='cp-web-media-')
+                        copy_root = Path(media_copy_dir) / 'vanilla'
+                        prepare_media = not copy_root.is_dir()
+                        if prepare_media:
                             copy_media_tree(media_path, copy_root)
+                    if prepare_media:
                         subprocess.run([sys.executable, str(root / 'scripts/patch_chat_restrict.py'), str(copy_root)],
                                        check=True, cwd=root)
                         engine = copy_root / 'media' / 'play' / 'v2' / 'client' / 'engine.swf'
@@ -157,6 +163,8 @@ def main():
             shutil.rmtree(stub_dir, ignore_errors=True)
         if media_copy_dir:
             shutil.rmtree(media_copy_dir, ignore_errors=True)
+        if ephemeral_checkout:
+            shutil.rmtree(ephemeral_checkout, ignore_errors=True)
 
 
 if __name__ == '__main__':
