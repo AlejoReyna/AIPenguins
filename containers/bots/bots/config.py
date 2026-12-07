@@ -501,6 +501,8 @@ def _cast_bot(index, raw, card, catalog):
                               f'(it has {sorted(home.pois)})')
     # Deterministic per bot, so the same account always lands on the same slot.
     point, _poi = home.post(card.home_pois, random.Random(zlib.crc32(str(username).encode())))
+    if cues.staged_room(card.username) == room and card.username in cues.STAGED_POINTS:
+        point = cues.STAGED_POINTS[card.username]
     if point is None:
         raise ConfigError(f'{where}: room {room} has no spawn point to start from')
     if home.walk:

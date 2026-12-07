@@ -76,6 +76,7 @@ class StagedTests(unittest.TestCase):
             mambo = next(s for s in manager.sessions if s.bot.username == 'mambo')
             self.assertEqual(mambo.bot.room, 800)
             self.assertIn(800, manager.director.staged_rooms)
+            self.assertEqual(mambo.bot.spawn, cues.STAGED_POINTS['mambo'])
 
 
 if __name__ == '__main__':

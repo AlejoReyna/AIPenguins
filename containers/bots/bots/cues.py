@@ -70,3 +70,7 @@ def staged():
 
 def staged_room(username):
     return staged().get(str(username).lower())
+
+
+# Where each staged penguin stands (stage pixels), so performers never share one spot.
+STAGED_POINTS = {'mambo': (330, 250), 'salitre': (450, 250)}
