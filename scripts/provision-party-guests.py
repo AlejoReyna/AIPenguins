@@ -216,11 +216,12 @@ def main():
         stamp = time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())
         backup = private_path.with_name(f'bot-credentials.before-party-{stamp}.json')
         lablib.write_private(backup, json.dumps(secret_doc, indent=2, ensure_ascii=False))
+        # The live Secret was last changed with kubectl patch; take ownership (backed up above).
         staged = private_path.with_name('bot-credentials.with-party.json')
         lablib.write_private(staged, json.dumps(merged, indent=2, ensure_ascii=False))
         generated = kube('-n', 'clubpenguin', 'create', 'secret', 'generic', 'bot-credentials',
                          '--from-file=config.json=' + str(staged), '--dry-run=client', '-o', 'json')
-        kube('-n', 'clubpenguin', 'apply', '--server-side', '--field-manager=clubpenguin-bots-operator', '-f', '-', stdin=generated)
+        kube('-n', 'clubpenguin', 'apply', '--server-side', '--force-conflicts', '--field-manager=clubpenguin-bots-operator', '-f', '-', stdin=generated)
         staged.unlink()
         print(f'Secret bot-credentials: added {added}; previous version saved privately as {backup.name}.')
     else:
