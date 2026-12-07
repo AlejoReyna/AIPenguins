@@ -35,6 +35,8 @@ def parse_args():
     parser.add_argument('--components', help='comma-separated subset (default: all enabled)')
     parser.add_argument('--platform', default='linux/' + ('arm64' if platform.machine() in ['arm64', 'aarch64'] else 'amd64'))
     parser.add_argument('--web-media', choices=['full', 'stub'], default='full')
+    parser.add_argument('--ephemeral-media', action='store_true',
+                        help='consume the disposable vanilla-media checkout (hosted CI only)')
     parser.add_argument('--builder', help='buildx builder to use (needed for --cache-dir)')
     parser.add_argument('--cache-dir', help='local BuildKit cache directory (never put secrets in build contexts)')
     args = parser.parse_args()
@@ -98,10 +100,17 @@ def main():
                                    check=True, cwd=root)
                 else:
                     media_path = (root / contexts['media']).resolve()
-                    media_copy_dir = media_copy_dir or tempfile.mkdtemp(prefix='cp-web-media-')
+                    temp_parent = media_path.parent if args.ephemeral_media else None
+                    media_copy_dir = media_copy_dir or tempfile.mkdtemp(prefix='cp-web-media-', dir=temp_parent)
                     copy_root = Path(media_copy_dir) / 'vanilla'
                     if not copy_root.is_dir():
-                        copy_media_tree(media_path, copy_root)
+                        if args.ephemeral_media:
+                            if media_path != root / 'vendor/vanilla-media':
+                                raise SystemExit('Ephemeral media must be a local vendor checkout.')
+                            media_path.rename(copy_root)
+                            shutil.rmtree(copy_root / '.git')
+                        else:
+                            copy_media_tree(media_path, copy_root)
                         subprocess.run([sys.executable, str(root / 'scripts/patch_chat_restrict.py'), str(copy_root)],
                                        check=True, cwd=root)
                         engine = copy_root / 'media' / 'play' / 'v2' / 'client' / 'engine.swf'

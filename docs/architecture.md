@@ -1,8 +1,8 @@
 # Architecture
 
 The whole lab runs on one Raspberry Pi 5 (8 GB, ARM64) with single-node K3s. An operator Mac
-on Apple silicon builds the ARM64 images, runs Terraform and Ansible, and doubles as the
-self-hosted CI runner. GitHub hosts the container images. Cloudflare
+on Apple silicon runs Terraform and Ansible and holds the private deployment state. A GitHub-hosted
+ARM64 runner builds the images and publishes them to GitHub Container Registry. Cloudflare
 publishes the website through an outbound tunnel. The sample addresses in this repository
 (`192.168.0.10`, `club.example.com`) are placeholders; real values live in private files
 (see [operations](operations.md#configuration)).
@@ -10,7 +10,7 @@ publishes the website through an outbound tunnel. The sample addresses in this r
 ```mermaid
 flowchart LR
   subgraph Mac["Operator Mac / CI runner"]
-    Tools["Terraform · Ansible · kubectl · Buildx"]
+    Tools["Terraform · Ansible · kubectl"]
     Tunnel["tunnel.py: SSH tunnel<br/>127.0.0.1:16443"]
     State["Private Terraform state"]
     Backups["Private pg_dump and manifests"]
@@ -21,7 +21,7 @@ flowchart LR
     NS["namespaces clubpenguin<br/>and monitoring-lab"]
   end
   CF["Cloudflare Tunnel"]
-  Tools -->|publish ARM64 images| GHCR
+  Build["GitHub-hosted ARM64 runner"] -->|publish tested images| GHCR
   Tools -->|plan / apply| State
   Tools --> Tunnel -->|SSH| API --> NS
   GHCR -->|public images| NS

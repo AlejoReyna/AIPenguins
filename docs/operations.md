@@ -7,7 +7,7 @@ from the operator Mac, or from the same Mac acting as the self-hosted GitHub Act
 
 | Where | Needs |
 |---|---|
-| Operator Mac (Apple silicon) | Docker with Buildx, Terraform, crane, kubectl, OpenSSH, Python 3.9+ for the scripts (standard library only) |
+| Operator Mac (Apple silicon) | Terraform, crane, kubectl, OpenSSH, Python 3.9+ for the scripts (standard library only) |
 | Validation tools | `bash scripts/install-tools.sh [DIR]` installs pinned Terraform, Helm, Ansible and ruff, checking binary checksums. Ansible needs Python 3.12–3.14 (`PYTHON=...`) |
 | Raspberry Pi | ARM64, 8 GB RAM, 20 GiB free for setup or 16 GiB for an image rollout, K3s already installed (Ansible checks it and never reinstalls it) |
 
@@ -112,11 +112,12 @@ resource makes `apply` take and verify a backup first, and `--backup never` is t
    puffle and production suites inside the runtime image with `--network none`; a backup and
    restore test against a disposable PostgreSQL; and an end-to-end run with a real Houdini,
    simulated bots and the puffle on an isolated network.
-3. **Publish and deploy** runs on the Mac from `main`, with automatic deployment controlled by
-   `CP_AUTO_DEPLOY_ENABLED`. The branch-restricted job publishes to GHCR with `GITHUB_TOKEN`
-   and verifies each digest can be read anonymously before deploying. It plans with
+3. **Publish and deploy** runs from `main`, with automatic deployment controlled by
+   `CP_AUTO_DEPLOY_ENABLED`. A GitHub-hosted ARM64 runner builds, tests and publishes with
+   `GITHUB_TOKEN`. The Mac receives only the release manifest and verifies each digest can be
+   read anonymously before deploying. It plans with
    `--expect images-only`, applies the gated plan by SHA-256, verifies the public site and
-   records the release. The rollout checks for 16 GiB of free space and a node without disk pressure before building and again immediately before applying. One concurrency group serializes deployment and backups.
+   records the release. The rollout checks for 16 GiB of free space and a node without disk pressure before planning and again immediately before applying. One concurrency group serializes deployment and backups.
 
 For the first publication, run `gh workflow run ci.yml --ref main -f publish_only=true`. Set
 each package's visibility to Public from its GitHub package settings. Then run

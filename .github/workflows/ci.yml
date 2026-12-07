@@ -65,13 +65,93 @@ jobs:
       - name: Real Houdini and simulated bots on an isolated network
         run: python3 scripts/test-containers.py --tag "$GITHUB_SHA" --web-tag "$GITHUB_SHA" --bots-tag "$GITHUB_SHA" --puffle
 
-  deploy:
-    name: Publish and deploy tested images
+  publish:
+    name: Publish tested ARM64 images
     needs: build-and-test
     if: >-
       github.ref == 'refs/heads/main' &&
       ((github.event_name == 'push' && vars.CP_AUTO_DEPLOY_ENABLED == 'true') ||
        (github.event_name == 'workflow_dispatch' && (inputs.deploy || inputs.publish_only)))
+    runs-on: ubuntu-24.04-arm
+    concurrency:
+      group: clubpenguin-arm64-publication
+      cancel-in-progress: false
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      manifest: ${{ steps.manifest.outputs.document }}
+    env:
+      CP_REGISTRY: ${{ vars.CP_REGISTRY }}
+      CP_RELEASE_PINS: ${{ vars.CP_RELEASE_PINS }}
+      BUILD_BUILDID: ${{ github.run_id }}
+      BUILD_BUILDNUMBER: ${{ github.run_number }}
+      BUILD_SOURCEBRANCH: ${{ github.ref }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Prepare the ephemeral runner
+        run: |
+          set -euo pipefail
+          # These toolchains are preinstalled on hosted runners and unused by this job.
+          sudo python3 - <<'PY'
+          from pathlib import Path
+          import shutil
+
+          for path in ("/usr/share/dotnet", "/usr/local/lib/android", "/opt/ghc"):
+              if Path(path).is_dir() and not Path(path).is_symlink():
+                  shutil.rmtree(path)
+          PY
+          go install github.com/google/go-containerregistry/cmd/crane@v0.22.1
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+          echo "RELEASE_FILE=$RUNNER_TEMP/release.json" >> "$GITHUB_ENV"
+          echo "MANIFEST_FILE=$RUNNER_TEMP/manifest.json" >> "$GITHUB_ENV"
+          docker buildx version
+          df -h "$RUNNER_TEMP"
+      - name: Resolve and test ARM64 release
+        env:
+          CP_REGISTRY_PUSH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          python3 scripts/release.py resolve --out "$RELEASE_FILE"
+          python3 scripts/release.py build --release "$RELEASE_FILE" --platform linux/arm64 --ephemeral-media
+          docker buildx prune --force --filter 'type=source.local'
+      - name: Publish images and save manifest
+        env:
+          CP_REGISTRY_PUSH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          python3 scripts/release.py publish --release "$RELEASE_FILE"
+          python3 scripts/release.py manifest --release "$RELEASE_FILE" --out "$MANIFEST_FILE"
+      - name: Report the published images
+        id: manifest
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          data = json.loads(Path(os.environ["MANIFEST_FILE"]).read_text())
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              print("document=" + json.dumps(data, separators=(",", ":")), file=out)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+              print("### Published ARM64 images\n", file=out)
+              for name, entry in data["components"].items():
+                  print(f'- `{os.environ["CP_REGISTRY"]}/{name}:{entry["tag"]}`', file=out)
+          PY
+
+  deploy:
+    name: Deploy tested images to the Pi
+    needs: publish
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'push' && vars.CP_AUTO_DEPLOY_ENABLED == 'true') ||
+       (github.event_name == 'workflow_dispatch' && (inputs.deploy && !inputs.publish_only)))
     runs-on: [self-hosted, macOS, ARM64, clubpenguin-lab]
     environment: clubpenguin-lab
     concurrency:
@@ -80,7 +160,6 @@ jobs:
     timeout-minutes: 240
     permissions:
       contents: read
-      packages: write
     env:
       BUILD_BUILDID: ${{ github.run_id }}
       BUILD_BUILDNUMBER: ${{ github.run_number }}
@@ -118,58 +197,29 @@ jobs:
           persist-credentials: false
       - name: Isolate run files
         run: |
-          echo "RELEASE_FILE=$RUNNER_TEMP/clubpenguin-release-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.json" >> "$GITHUB_ENV"
           echo "MANIFEST_FILE=$RUNNER_TEMP/clubpenguin-manifest-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.json" >> "$GITHUB_ENV"
       - name: Refuse an obsolete commit
         run: test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
       - name: Require explicit private configuration
-        if: ${{ !inputs.publish_only }}
         run: |
           set -euo pipefail
           case "$TF_VAR_bots_provider_mode" in api|simulated) ;; *) exit 1 ;; esac
       - name: Verify the Pi and the active bot provider
-        if: ${{ !inputs.publish_only }}
         run: |
           python3 scripts/deploy.py preflight --rollout
           python3 scripts/github_deploy_guard.py
-      # This job is the only one on the operator's Mac; Docker Desktop must be
-      # running there, but a reboot or an update can leave it off at run time.
-      - name: Ensure the release tooling is ready
-        run: |
-          command -v crane >/dev/null || { echo 'Install crane on the Mac runner' >&2; exit 1; }
-          for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
-            docker info >/dev/null 2>&1 && exit 0
-            if [ "$attempt" -eq 1 ]; then open -a Docker; fi
-            sleep 5
-          done
-          echo "Docker Desktop did not come up on the Mac runner" >&2
-          exit 1
-      - name: Resolve and test ARM64 release
+      - name: Read the tested release manifest
         env:
-          CP_REGISTRY_PUSH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_MANIFEST: ${{ needs.publish.outputs.manifest }}
         run: |
-          media_cache="$HOME/.clubpenguin-lab/source-cache"
-          media_revision="$(jq -er '."vanilla-media".revision | select(test("^[0-9a-f]{40}$"))' sources.json)"
-          (umask 077 && mkdir -p "$media_cache")
-          mkdir -p vendor
-          ln -s "$media_cache/vanilla-media-$media_revision" vendor/vanilla-media
-          python3 scripts/release.py resolve --out "$RELEASE_FILE"
-          caffeinate -is python3 scripts/release.py build --release "$RELEASE_FILE" --platform linux/arm64
-      - name: Publish images and save manifest
-        env:
-          CP_REGISTRY_PUSH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
-          caffeinate -is python3 scripts/release.py publish --release "$RELEASE_FILE"
-          python3 scripts/release.py manifest --release "$RELEASE_FILE" --out "$MANIFEST_FILE"
+          set -euo pipefail
+          umask 077
+          jq -e --arg commit "$GITHUB_SHA" 'select(.commit == $commit)' <<< "$RELEASE_MANIFEST" > "$MANIFEST_FILE"
       - name: Verify that every release image is public
-        if: ${{ !inputs.publish_only }}
         run: python3 scripts/release.py verify-public --manifest "$MANIFEST_FILE"
       - name: Plan and gate image updates
-        if: ${{ !inputs.publish_only }}
         run: python3 scripts/deploy.py plan --manifest "$MANIFEST_FILE" --expect "$PLAN_EXPECT"
       - name: Apply the exact gated plan
-        if: ${{ !inputs.publish_only }}
         run: |
           set -euo pipefail
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
@@ -178,13 +228,11 @@ jobs:
           plan_sha="$(python3 -c 'import json,os,sys; sys.path.insert(0,"scripts"); import lablib; p=lablib.RunDir(run_id=os.environ["PLAN_RUN_ID"],create=False).sub("evidence")/"plan-summary.json"; print(json.loads(p.read_text())["plan_sha256"])')"
           caffeinate -is python3 scripts/deploy.py apply --expect-sha256 "$plan_sha" --backup auto --expect "$PLAN_EXPECT"
       - name: Verify without registering accounts
-        if: ${{ !inputs.publish_only }}
         run: python3 scripts/deploy.py verify --manifest "$MANIFEST_FILE" --skip-game-journey --require-public
       - name: Record verified release
-        if: ${{ !inputs.publish_only }}
         run: python3 scripts/deploy.py record --manifest "$MANIFEST_FILE"
       - name: Remove private run state
         if: always()
         run: |
           python3 scripts/deploy.py cleanup || true
-          python3 -c 'import os, pathlib; [pathlib.Path(os.environ[k]).unlink(missing_ok=True) for k in ("RELEASE_FILE", "MANIFEST_FILE") if os.environ.get(k)]'
+          if [ -n "${MANIFEST_FILE:-}" ]; then python3 -c 'import sys; from pathlib import Path; Path(sys.argv[1]).unlink(missing_ok=True)' "$MANIFEST_FILE"; fi

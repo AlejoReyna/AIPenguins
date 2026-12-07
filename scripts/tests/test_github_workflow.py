@@ -19,7 +19,14 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("github.event_name == 'push'", job['if'])
         self.assertIn("github.ref == 'refs/heads/main'", job['if'])
         self.assertIn('CP_AUTO_DEPLOY_ENABLED', job['if'])
-        self.assertEqual(job['needs'], 'build-and-test')
+        self.assertEqual(job['needs'], 'publish')
+        self.assertNotIn('packages', job['permissions'])
+        publication = jobs['publish']
+        self.assertEqual(publication['runs-on'], 'ubuntu-24.04-arm')
+        self.assertEqual(publication['needs'], 'build-and-test')
+        self.assertEqual(publication['permissions']['packages'], 'write')
+        self.assertIn("github.ref == 'refs/heads/main'", publication['if'])
+        self.assertIn("github.event_name == 'workflow_dispatch'", publication['if'])
         self.assertEqual(job['concurrency']['cancel-in-progress'], 'false')
         runs = '\n'.join(s.get('run', '') for s in job['steps'])
         for required in ('github_deploy_guard.py', '--expect "$PLAN_EXPECT"', '--expect-sha256',
