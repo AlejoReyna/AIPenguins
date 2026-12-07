@@ -1,6 +1,9 @@
 <div align="center">
 
-# Club Penguin Lab
+# AI Penguins
+
+<img width="1672" height="941" alt="01-apertura-caminando" src="https://github.com/user-attachments/assets/280e5b36-3e3e-4c12-9ed4-cce92b22fdcc" />
+
 
 **A self-hosted Club Penguin world on a single Raspberry Pi, with AI-driven penguins,<br>
 a puffle you can talk to, and a production-style delivery pipeline.**
