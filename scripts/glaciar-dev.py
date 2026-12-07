@@ -164,6 +164,16 @@ def party_stack(p):
     }
 
 
+def party_ready(info, party_vol):
+    """True when an existing world container already has the /party env and bus volume."""
+    env = (info.get('Config') or {}).get('Env') or []
+    mounts = (info.get('Mounts') or [])
+    enabled = 'LAB_PARTY_ENABLED=true' in env
+    mounted = any(m.get('Name') == party_vol and m.get('Destination') == '/var/lib/lab-party'
+                  for m in mounts)
+    return enabled and mounted
+
+
 def ensure_dialog_switch():
     DIALOG_SWITCH.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
     if not DIALOG_SWITCH.is_file():
@@ -228,6 +238,11 @@ def cmd_up(args):
             mounts.append(f'{party_vol}:/var/lib/lab-party')
         info = inspect(name)
         if info is None:
+            run_container(name, runtime, network=net, alias=[alias], extra_env=extra, mounts=mounts)
+        elif mode == 'world' and not party_ready(info, party_vol):
+            # Created before /party (or by .local/run-glaciar-dev.sh): the env and the
+            # shared bus volume only apply on creation, so /party would be plain chat.
+            print(f'Recreando {name} para habilitar /party (LAB_PARTY_ENABLED + volumen del bus).')
             run_container(name, runtime, network=net, alias=[alias], extra_env=extra, mounts=mounts)
         elif args.dev_code and args.recreate:
             run_container(name, runtime, network=net, alias=[alias], extra_env=extra, mounts=mounts)
