@@ -237,8 +237,6 @@ def build(args):
     py = sys.executable
     run([py, str(ROOT / 'scripts/fetch-sources.py'), '--only', ','.join(sources)], timeout=3600)
     command = [py, str(ROOT / 'scripts/build-images.py'), '--platform', args.platform, '--components', ','.join(to_build)]
-    if getattr(args, 'ephemeral_media', False):
-        command.append('--ephemeral-media')
     for name in to_build:
         command += ['--component-tag', f'{name}={comps[name]["tag"]}']
     run_visible(command, 7200)
@@ -536,7 +534,6 @@ def main():
     p = sub.add_parser('build', help='build the missing components for ARM64 and run the isolated tests')
     p.add_argument('--release', required=True)
     p.add_argument('--platform', default='linux/arm64')
-    p.add_argument('--ephemeral-media', action='store_true', help='consume the disposable media checkout')
     p.set_defaults(func=build)
     p = sub.add_parser('manifest', help='write the release manifest after publication')
     p.add_argument('--release', required=True)
