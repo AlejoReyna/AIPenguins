@@ -51,6 +51,8 @@ CONFIG_SPEC = {
     'CP_PUFFLE_SPOTIFY_CLIENT_ID': (re.compile(r'^[a-zA-Z0-9]{16,64}$'), '', 'Public Spotify client ID for the web pilot'),
     'CP_PANEL_SHOW_PLAYERS': (re.compile(r'^(true|false)$'), 'false', 'Publish the total count of connected sessions'),
     'CP_DIALOG_FEED_ENABLED': (re.compile(r'^(true|false)$'), 'false', 'Public «Diálogos» navbar panel (filtered bots dialog feed)'),
+    'CP_PARTY_ENABLED': (re.compile(r'^(true|false)$'), 'false', 'Disco /party scene with the fiesta* guest bots'),
+    'CP_PARTY_PLAYERS': (re.compile(r'^([1-9]\d{0,9}(,[1-9]\d{0,9}){0,9})?$'), '', 'Houdini IDs allowed to invoke /party (required when enabled)'),
     'CP_RELEASE_PINS': (re.compile(r'^(?:(?:runtime|database|web|bots)=[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}(?:,(?:runtime|database|web|bots)=[A-Za-z0-9_][A-Za-z0-9_.-]{0,127})*)?$'), '', 'Explicit image tags retained across automatic releases'),
     'CP_KUBECONFIG': (None, '~/.kube/clubpenguin-pi.yaml', 'Dedicated kubeconfig for the Pi'),
     'CP_SSH_CONFIG': (None, '', 'Optional ssh_config used instead of ~/.ssh/config'),
