@@ -102,7 +102,7 @@ python3 scripts/glaciar-dev-puffle.py --players <tu_penguin_id>
 
 Ver el docstring de `scripts/glaciar-dev-puffle.py` (Spotify, pairing, música con bots).
 
-## Comando `/party` (solo desarrollo)
+## Comando `/party` (desarrollo; para producción ver `docs/fiesta-produccion.md`)
 
 Con `LAB_PARTY_ENABLED=true` (activado por defecto en `glaciar-dev.py`), un jugador
 autorizado en la **disco (sala 120)** escribe `/party` en el chat. El servidor valida

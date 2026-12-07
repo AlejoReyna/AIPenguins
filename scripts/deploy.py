@@ -139,6 +139,8 @@ def cmd_plan(args):
     manifest = json.loads(Path(args.manifest).read_text())
     if bool(cfg['CP_PUFFLE_WEB_PLAYERS']) != bool(cfg['CP_PUFFLE_SPOTIFY_CLIENT_ID']):
         lablib.fail('Set both CP_PUFFLE_WEB_PLAYERS and CP_PUFFLE_SPOTIFY_CLIENT_ID for the web pilot.')
+    if cfg['CP_PARTY_ENABLED'] == 'true' and not cfg['CP_PARTY_PLAYERS']:
+        lablib.fail('CP_PARTY_ENABLED=true needs CP_PARTY_PLAYERS (who may invoke /party).')
     values = release.manifest_to_tfvars(manifest, cfg['CP_PUBLIC_HOSTNAME'])
     values.update({
         **puffle_settings(manifest, cfg),
@@ -149,6 +151,9 @@ def cmd_plan(args):
         # The «Diálogos» panel switch (docs/operations.md). ci.yml sets the same TF_VAR, so a
         # clean checkout never plans to retire the sidecar and its PVC.
         'dialog_feed_enabled': cfg['CP_DIALOG_FEED_ENABLED'] == 'true',
+        # Disco /party (infra/cluster/party.tf). ci.yml must carry the same TF_VARs once it is on.
+        'party_enabled': cfg['CP_PARTY_ENABLED'] == 'true',
+        'party_players': [int(x) for x in cfg['CP_PARTY_PLAYERS'].split(',') if x],
         'proxy_extra_hosts': [x for x in cfg['CP_PROXY_EXTRA_HOSTS'].split(',') if x],
         'public_hostname': cfg['CP_PUBLIC_HOSTNAME'], 'kubeconfig_path': cfg['CP_KUBECONFIG'], 'lan_cidr': cfg['CP_LAN_CIDR'],
         'registry_prefix': cfg['CP_REGISTRY'],

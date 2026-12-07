@@ -269,7 +269,9 @@ resource "kubernetes_deployment_v1" "runtime" {
               PUFFLE_ENABLED         = tostring(var.puffle_enabled)
               PUFFLE_SECRET_FILE     = "/etc/puffle/secret"
               PUFFLE_ALLOWED_PLAYERS = join(",", var.puffle_allowed_players)
-            } : {})
+              } : {}, each.key == "glaciar" && var.party_enabled ? merge(local.party_env, {
+                LAB_PARTY_PLAYERS = join(",", sort([for id in var.party_players : tostring(id)]))
+            }) : {})
             content {
               name  = env.key
               value = env.value
@@ -307,6 +309,13 @@ resource "kubernetes_deployment_v1" "runtime" {
               read_only  = true
             }
           }
+          dynamic "volume_mount" {
+            for_each = each.key == "glaciar" && var.party_enabled ? [1] : []
+            content {
+              name       = "party-bus"
+              mount_path = local.party_mount_path
+            }
+          }
         }
         dynamic "volume" {
           for_each = each.key == "glaciar" && var.puffle_enabled ? [1] : []
@@ -316,6 +325,13 @@ resource "kubernetes_deployment_v1" "runtime" {
               secret_name  = var.puffle_service_secret
               default_mode = "0440"
             }
+          }
+        }
+        dynamic "volume" {
+          for_each = each.key == "glaciar" && var.party_enabled ? [1] : []
+          content {
+            name = "party-bus"
+            persistent_volume_claim { claim_name = kubernetes_persistent_volume_claim_v1.party_bus[0].metadata[0].name }
           }
         }
       }
