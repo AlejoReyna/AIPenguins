@@ -65,15 +65,20 @@ def pick_image(kind, override):
         if not image_ok(override):
             raise SystemExit(f'Docker image not found: {override}')
         return override
+    # Fresh builds first: the old hand-tagged images predate /party and the iOS login fix,
+    # so they are only a last resort for a machine that has nothing newer.
     legacy = {
         'runtime': 'clubpenguin/runtime:lab-mobile',
         'database': 'clubpenguin/database:lab-mobile',
         'web': 'clubpenguin/web:web-81caad0e8636',
-        'bots': 'clubpenguin/bots:glaciar-dev',
     }
-    for candidate in (legacy.get(kind), f'clubpenguin/{kind}:glaciar-dev', f'clubpenguin/{kind}:dev'):
-        if candidate and image_ok(candidate):
+    for candidate in (f'clubpenguin/{kind}:glaciar-dev', f'clubpenguin/{kind}:dev'):
+        if image_ok(candidate):
             return candidate
+    if kind in legacy and image_ok(legacy[kind]):
+        print(f'warning: using the old image {legacy[kind]}; rebuild with '
+              f'build-images.py --tag glaciar-dev to get current changes', file=sys.stderr)
+        return legacy[kind]
     raise SystemExit(
         f'No local image for {kind}. Build first, e.g.:\n'
         f'  python3 scripts/fetch-sources.py --only houdini,dash,ruffle\n'

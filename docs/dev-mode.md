@@ -127,7 +127,8 @@ Variables útiles: `LAB_PARTY_PLAYERS` (lista de IDs permitidos, vacío = cualqu
 
 El enganche del chat se instala al arrancar el mundo (no depende de que la imagen traiga
 `lab_party_houdini_patch.py`), así que funciona también con `runtime:lab-mobile` si se usa
-el código montado (`--dev-code`, por defecto). `glaciar-dev.py up` recrea el contenedor del
+el código montado (`--dev-code`, por defecto). `glaciar-dev.py` usa primero las imágenes
+`:glaciar-dev` o `:dev`; las viejas (`lab-mobile`, `web-81caad0e8636`) solo si no hay otras, con un aviso. `glaciar-dev.py up` recrea el contenedor del
 mundo si le faltan `LAB_PARTY_ENABLED` o el volumen del bus. Si la escena no arranca, el
 invocador recibe un aviso: bots que no responden en 20 s o invitadas `fiesta*` que faltan
 (por ejemplo, con `bots --cast`, que no las incluye). Una escena que quedó a medias por un
