@@ -284,6 +284,7 @@ resource "kubernetes_deployment_v1" "runtime" {
               POSTGRES_DB    = "houdini"
               REDIS_HOST     = "redis"
               WORLD_CAPACITY = var.world_capacity
+              PLAY_URL       = "https://${var.public_hostname}"
               }, each.key == "glaciar" ? {
               PUFFLE_ENABLED         = tostring(var.puffle_enabled)
               PUFFLE_SECRET_FILE     = "/etc/puffle/secret"
