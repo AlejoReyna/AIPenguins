@@ -67,7 +67,8 @@ flowchart LR
   end
   Bots -->|HTTPS| LLM[(Moonshot Kimi)]
   Companion["Player's companion"] -->|outbound HTTPS| Broker
-  Runner[CI runner · Mac ARM64] -->|publish images| GHCR[(GitHub Container Registry)]
+  Build[GitHub-hosted ARM64 runner] -->|publish images| GHCR[(GitHub Container Registry)]
+  Runner[Mac runner]
   GHCR -->|public images| Pi
   Runner -->|gated Terraform plan| Pi
   Runner -->|restore-verified pg_dump| Backup[(Private Mac backups)]
@@ -84,7 +85,7 @@ Component-level detail, ports and network policies are in [docs/architecture.md]
 | Game platform | Houdini and Dash (Python), Ruffle, nginx, a WebSocket-to-TCP proxy |
 | Infrastructure | K3s, Terraform (`kubernetes`, `helm`), Ansible, Docker Buildx (ARM64) |
 | Cloud and edge | GitHub Container Registry, Cloudflare Tunnel |
-| Delivery | GitHub Actions with a self-hosted ARM64 runner |
+| Delivery | GitHub Actions on ARM64 with a self-hosted Mac for deployment |
 | Observability | Prometheus, Grafana, kube-state-metrics, node-exporter, custom exporters |
 | AI | Moonshot Kimi K2.6 (OpenAI-compatible API), Sign in with ChatGPT on the player's own plan |
 
