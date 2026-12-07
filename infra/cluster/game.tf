@@ -23,15 +23,14 @@ variable "database_image_tag" {
   description = "Tag of clubpenguin/database (PostgreSQL)."
 }
 
-# Where the `cloud` root stores its state. No default: deploy.py passes it from
-# deploy.env, and manual runs read it from the private terraform.tfvars.
-variable "cloud_state" {
-  type = object({
-    resource_group_name  = string
-    storage_account_name = string
-    container_name       = string
-    key                  = string
-  })
+variable "registry_prefix" {
+  type    = string
+  default = null
+
+  validation {
+    condition     = var.registry_prefix == null ? true : can(regex("^ghcr\\.io/[a-z0-9][a-z0-9-]*/[a-z0-9][a-z0-9._-]*$", var.registry_prefix))
+    error_message = "Use a lowercase GHCR package prefix, such as ghcr.io/owner/project."
+  }
 }
 
 # LAN allowed to reach the game ports. The default is the anonymized sample from the public
@@ -42,23 +41,12 @@ variable "lan_cidr" {
   default = "192.168.0.0/24"
 }
 
-data "terraform_remote_state" "cloud" {
-  backend = "azurerm"
-  config = {
-    resource_group_name  = var.cloud_state.resource_group_name
-    storage_account_name = var.cloud_state.storage_account_name
-    container_name       = var.cloud_state.container_name
-    key                  = var.cloud_state.key
-    use_azuread_auth     = true
-  }
-}
-
 locals {
   game_namespace = kubernetes_namespace_v1.lab["clubpenguin"].metadata[0].name
   game_labels    = { "app.kubernetes.io/part-of" = "clubpenguin-lab" }
-  registry       = data.terraform_remote_state.cloud.outputs.registry_login_server
-  runtime_image  = "${local.registry}/clubpenguin/runtime:${coalesce(var.runtime_image_tag, var.image_tag)}"
-  database_image = "${local.registry}/clubpenguin/database:${coalesce(var.database_image_tag, var.image_tag)}"
+  registry       = coalesce(var.registry_prefix, "ghcr.io/example/project")
+  runtime_image  = "${local.registry}/runtime:${coalesce(var.runtime_image_tag, var.image_tag)}"
+  database_image = "${local.registry}/database:${coalesce(var.database_image_tag, var.image_tag)}"
   runtimes = var.game_enabled ? {
     login    = { mode = "login", port = 6112, cpu = "250m", memory = "384Mi", node_port = 30612 }
     glaciar  = { mode = "world", port = 9876, cpu = "750m", memory = "768Mi", node_port = 30976 }
@@ -82,6 +70,8 @@ resource "kubernetes_secret_v1" "postgres" {
   data = { POSTGRES_PASSWORD = random_password.postgres[0].result }
 }
 
+# Existing pod specs retain this reference with the Kubernetes provider. An empty
+# config lets the kubelet pull anonymously and removes the stored ACR credential.
 resource "kubernetes_secret_v1" "registry" {
   count = var.game_enabled ? 1 : 0
   metadata {
@@ -90,15 +80,7 @@ resource "kubernetes_secret_v1" "registry" {
   }
   type = "kubernetes.io/dockerconfigjson"
   data = {
-    ".dockerconfigjson" = jsonencode({
-      auths = {
-        (local.registry) = {
-          username = data.terraform_remote_state.cloud.outputs.registry_pull_username
-          password = data.terraform_remote_state.cloud.outputs.registry_pull_password
-          auth     = base64encode("${data.terraform_remote_state.cloud.outputs.registry_pull_username}:${data.terraform_remote_state.cloud.outputs.registry_pull_password}")
-        }
-      }
-    })
+    ".dockerconfigjson" = jsonencode({ auths = {} })
   }
 }
 
@@ -131,7 +113,6 @@ resource "kubernetes_stateful_set_v1" "postgres" {
       metadata { labels = merge(local.game_labels, { app = "postgres" }) }
       spec {
         automount_service_account_token = false
-        image_pull_secrets { name = kubernetes_secret_v1.registry[0].metadata[0].name }
         container {
           name  = "postgres"
           image = local.database_image
@@ -261,7 +242,6 @@ resource "kubernetes_deployment_v1" "runtime" {
       }
       spec {
         automount_service_account_token = false
-        image_pull_secrets { name = kubernetes_secret_v1.registry[0].metadata[0].name }
         security_context {
           run_as_non_root = true
           run_as_user     = 10001
@@ -284,6 +264,7 @@ resource "kubernetes_deployment_v1" "runtime" {
               POSTGRES_DB    = "houdini"
               REDIS_HOST     = "redis"
               WORLD_CAPACITY = var.world_capacity
+              PLAY_URL       = "https://${var.public_hostname}"
               }, each.key == "glaciar" ? {
               PUFFLE_ENABLED         = tostring(var.puffle_enabled)
               PUFFLE_SECRET_FILE     = "/etc/puffle/secret"

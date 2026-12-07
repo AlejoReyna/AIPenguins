@@ -11,7 +11,7 @@ import lablib  # noqa: E402
 
 GOOD = {
     'CP_PUBLIC_HOSTNAME': 'club.lab.dev', 'CP_PI_HOST': '10.1.2.3', 'CP_PI_USER': 'operator',
-    'CP_ACR_NAME': 'acrlabtest', 'CP_LAN_CIDR': '10.1.2.0/24', 'CP_STATE_RESOURCE_GROUP': 'rg-state', 'CP_STATE_STORAGE_ACCOUNT': 'sttest12345',
+    'CP_REGISTRY': 'ghcr.io/example/lab', 'CP_LAN_CIDR': '10.1.2.0/24',
 }
 
 
@@ -21,13 +21,13 @@ class ConfigTests(unittest.TestCase):
 
     def test_complete_configuration_loads_with_defaults(self):
         cfg = self.load(GOOD)
-        self.assertEqual(cfg['CP_STATE_CONTAINER'], 'tfstate-clubpenguin')
+        self.assertTrue(cfg['CP_TERRAFORM_STATE'].endswith('/state/cluster.tfstate'))
         self.assertEqual(cfg['CP_NODE_NAME'], 'penguin-pi')
         self.assertTrue(cfg['CP_KUBECONFIG'].endswith('.kube/clubpenguin-pi.yaml'))
 
     def test_missing_required_value_fails_before_anything_runs(self):
         env = dict(GOOD)
-        del env['CP_ACR_NAME']
+        del env['CP_REGISTRY']
         with self.assertRaises(SystemExit):
             self.load(env)
 
@@ -38,7 +38,7 @@ class ConfigTests(unittest.TestCase):
                 self.load(env)
 
     def test_invalid_formats_are_rejected(self):
-        for key, value in (('CP_ACR_NAME', 'Bad Name;rm'), ('CP_PI_USER', 'a b'), ('CP_PUBLIC_HOSTNAME', 'http://x.dev'), ('CP_LAN_CIDR', '10.0.0.0/99')):
+        for key, value in (('CP_REGISTRY', 'Bad Name;rm'), ('CP_PI_USER', 'a b'), ('CP_PUBLIC_HOSTNAME', 'http://x.dev'), ('CP_LAN_CIDR', '10.0.0.0/99')):
             with self.assertRaises(SystemExit, msg=key):
                 self.load(dict(GOOD, **{key: value}))
 
@@ -49,7 +49,7 @@ class ConfigTests(unittest.TestCase):
             path.chmod(0o600)
             cfg = self.load({'CP_PI_USER': 'other'}, config_file=path)
             self.assertEqual(cfg['CP_PI_USER'], 'other')
-            self.assertEqual(cfg['CP_ACR_NAME'], 'acrlabtest')
+            self.assertEqual(cfg['CP_REGISTRY'], 'ghcr.io/example/lab')
 
     def test_file_readable_by_others_is_refused(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -67,11 +67,18 @@ class ConfigTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 self.load({}, phase=None, config_file=path)
 
-    def test_backend_config_has_no_literal_defaults(self):
-        backend = lablib.backend_config(self.load(GOOD), 'cluster')
-        self.assertEqual(backend['key'], 'cluster.tfstate')
-        self.assertEqual(backend['storage_account_name'], 'sttest12345')
-        self.assertIn('use_azuread_auth = true', lablib.render_hcl(backend))
+    def test_local_state_must_exist_be_private_and_have_a_lineage(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'cluster.tfstate'
+            cfg = self.load(dict(GOOD, CP_TERRAFORM_STATE=str(path)))
+            with self.assertRaises(SystemExit):
+                lablib.state_path(cfg)
+            path.write_text('{"lineage":"migration","resources":[{}]}')
+            path.chmod(0o600)
+            self.assertEqual(lablib.state_path(cfg), path)
+            path.write_text('{}')
+            with self.assertRaises(SystemExit):
+                lablib.state_path(cfg)
 
 
 class RunDirTests(unittest.TestCase):
@@ -134,10 +141,6 @@ class RedactionTests(unittest.TestCase):
         for leaked in ('abcd1234efgh', 'abcdef0123456789', 'eyJhbGciOiJI', 'hunter22', 'sk-ABCDEFGH'):
             self.assertNotIn(leaked, masked)
 
-    def test_pipeline_variable_rejects_injection(self):
-        for bad in ('x\n##vso[task.setvariable variable=y]z', 'a;b', 'x$(y)'):
-            with self.assertRaises(SystemExit):
-                lablib.set_pipeline_variable('v', bad)
 
 
 if __name__ == '__main__':

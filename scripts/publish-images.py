@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Publish already-built, tested images using the current Azure CLI identity.
+"""Publish already-built, tested images to GitHub Container Registry.
 
 Manual/legacy entry point: it publishes `clubpenguin/<component>:<tag>` for the given
 components. Pipelines use `release.py publish`, which does the same for the
@@ -20,13 +20,13 @@ import release  # noqa: E402
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--tag', required=True)
-parser.add_argument('--registry', help='ACR name (default: CP_ACR_NAME)')
+parser.add_argument('--registry', help='GHCR package prefix (default: CP_REGISTRY)')
 parser.add_argument('--components', default='runtime,database,web')
 args = parser.parse_args()
 if not re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}', args.tag) or args.tag == 'latest':
     raise SystemExit('Invalid image tag (latest is not a release identifier)')
 if args.registry:
-    os.environ['CP_ACR_NAME'] = args.registry
+    os.environ['CP_REGISTRY'] = args.registry
 names = args.components.split(',')
 if any(name not in release.COMPONENTS for name in names):
     raise SystemExit('Unknown component')

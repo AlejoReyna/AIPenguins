@@ -1,14 +1,17 @@
 <div align="center">
 
-# Club Penguin Lab
+# AI Penguins
+
+<img width="1672" height="941" alt="01-apertura-caminando" src="https://github.com/user-attachments/assets/280e5b36-3e3e-4c12-9ed4-cce92b22fdcc" />
+
 
 **A self-hosted Club Penguin world on a single Raspberry Pi, with AI-driven penguins,<br>
-a puffle you can talk to, and a production-style delivery pipeline.**
+a mobile version, and a production-style delivery pipeline.**
 
 [![CI](https://github.com/AlejoReyna/ClubPenguinFork/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AlejoReyna/ClubPenguinFork/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
 ![Kubernetes](https://img.shields.io/badge/K3s-Raspberry%20Pi%205-FFC61C?logo=k3s&logoColor=black)
-![Terraform](https://img.shields.io/badge/Terraform-Azure%20%2B%20Kubernetes-7B42BC?logo=terraform&logoColor=white)
+![Terraform](https://img.shields.io/badge/Terraform-Kubernetes-7B42BC?logo=terraform&logoColor=white)
 ![Prometheus](https://img.shields.io/badge/Prometheus-Grafana-E6522C?logo=prometheus&logoColor=white)
 
 </div>
@@ -35,8 +38,8 @@ new features built from scratch on top of the game protocol.
   the game server. [Design →](docs/puffle.md)
 - **Playable on a phone.** An installable PWA shell with portrait and landscape layouts, a touch
   dock, and a camera patched into the Flash engine that keeps your own penguin in view.
-- **Real delivery on tiny hardware.** K3s on a Raspberry Pi 5, Terraform for both Azure and
-  every Kubernetes object, Helm-managed Prometheus and Grafana, NetworkPolicies, and a
+- **Real delivery on tiny hardware.** K3s on a Raspberry Pi 5, Terraform for the
+  Kubernetes workloads, Helm-managed Prometheus and Grafana, NetworkPolicies, and a
   Cloudflare Tunnel, so no router port is open. Image tags are derived from each component's
   content, so a web-only change never restarts PostgreSQL. A deploy applies exactly the saved
   Terraform plan, checked by SHA-256 and by a policy gate (continuous deployment only accepts
@@ -67,13 +70,14 @@ flowchart LR
   end
   Bots -->|HTTPS| LLM[(Moonshot Kimi)]
   Companion["Player's companion"] -->|outbound HTTPS| Broker
-  Runner[CI runner · Mac ARM64] -->|publish images| ACR[(Azure Container Registry)]
-  ACR -->|read-only pull token| Pi
+  Build[GitHub-hosted ARM64 runner] -->|publish images| GHCR[(GitHub Container Registry)]
+  Runner[Mac runner]
+  GHCR -->|public images| Pi
   Runner -->|gated Terraform plan| Pi
-  Runner -->|restore-verified pg_dump| Blob[(Azure Blob)]
+  Runner -->|restore-verified pg_dump| Backup[(Private Mac backups)]
 ```
 
-Azure holds only the image registry, the Terraform state and the backups: no AKS cluster or VM.
+GitHub hosts the container images. The Mac runner holds the Terraform state and backups.
 Component-level detail, ports and network policies are in [docs/architecture.md](docs/architecture.md).
 
 ## Tech stack
@@ -82,11 +86,17 @@ Component-level detail, ports and network policies are in [docs/architecture.md]
 |---|---|
 | Services I wrote | Python 3.11 `asyncio`; the bots service uses the standard library only |
 | Game platform | Houdini and Dash (Python), Ruffle, nginx, a WebSocket-to-TCP proxy |
-| Infrastructure | K3s, Terraform (`azurerm`, `kubernetes`, `helm`), Ansible, Docker Buildx (ARM64) |
-| Cloud and edge | Azure Container Registry, Azure Blob Storage, Cloudflare Tunnel |
-| Delivery | GitHub Actions (OIDC to Azure, self-hosted ARM64 runner), Azure Pipelines |
+| Infrastructure | K3s, Terraform (`kubernetes`, `helm`), Ansible, Docker Buildx (ARM64) |
+| Cloud and edge | GitHub Container Registry, Cloudflare Tunnel |
+| Delivery | GitHub Actions on ARM64 with a self-hosted Mac for deployment |
 | Observability | Prometheus, Grafana, kube-state-metrics, node-exporter, custom exporters |
 | AI | Moonshot Kimi K2.6 (OpenAI-compatible API), Sign in with ChatGPT on the player's own plan |
+
+## Published images
+
+The [GitHub Packages page](https://github.com/AlejoReyna/ClubPenguinFork/pkgs/container/clubpenguinfork%2Fweb) lists the web image and its version tags. The four packages use the prefix `ghcr.io/alejoreyna/clubpenguinfork` with the component names `web`, `runtime`, `database`, and `bots`.
+
+The published releases target `linux/arm64`. Use the tags from the same release when deploying the stack. The database image contains the upstream schema and lab seed migrations. See [Operations](docs/operations.md#first-time-setup) for the K3s setup.
 
 ## Repository layout
 
@@ -98,7 +108,6 @@ containers/
   database/          PostgreSQL image with the lab's seed overlay
 experiments/puffle_sim/  Puffle core: engine, Houdini bridge, providers, music backends
 production/puffle/       Puffle broker, lab host mode and the player's companion
-infra/cloud/         Terraform: registry pull token and backup container (applied by an operator)
 infra/cluster/       Terraform: every Kubernetes resource plus the Helm releases (applied by CD)
 ansible/             Read-only Pi preflight and operator files
 monitoring/          Prometheus and Grafana values, alert rules, dashboard

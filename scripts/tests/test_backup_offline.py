@@ -67,7 +67,7 @@ class BackupTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as shim_dir:
             self.shim(shim_dir, container)
             env = dict(os.environ, PATH=f'{shim_dir}:{os.environ["PATH"]}', CP_CONFIG_FILE='/nonexistent')
-            return subprocess.run([sys.executable, str(ROOT / 'scripts/backup.py'), '--no-upload', '--kubeconfig', '/dev/null',
+            return subprocess.run([sys.executable, str(ROOT / 'scripts/backup.py'), '--kubeconfig', '/dev/null',
                                    '--local-dir', str(local), '--reason', 'unit test'], capture_output=True, text=True, env=env)
 
     def test_dump_is_restored_into_a_scratch_database_and_cleaned_up(self):

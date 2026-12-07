@@ -22,7 +22,7 @@ import lablib  # noqa: E402
 # Files that cannot change the images or their tests. Validation covers them separately.
 INERT = ['docs/*', 'README.md', '*.md', '.gitignore', '.github/*', 'monitoring/*', 'infra/*', 'ansible/*']
 # Never inert even if a pattern above would match (checked first).
-SHARED = ['scripts/*', 'sources.json', 'azure-pipelines.yml', 'tests/*', 'containers/*', 'vendor/*', 'production/*', 'experiments/*']
+SHARED = ['scripts/*', 'sources.json', 'tests/*', 'containers/*', 'vendor/*', 'production/*', 'experiments/*']
 
 
 def is_inert(path):
@@ -55,7 +55,6 @@ def main():
     parser.add_argument('--base', help='target branch ref (e.g. origin/main); omit to run everything')
     parser.add_argument('--head', default='HEAD')
     parser.add_argument('--all', action='store_true', help='force everything (push to main, manual runs)')
-    parser.add_argument('--vso', action='store_true', help='emit an Azure DevOps output variable')
     args = parser.parse_args()
     if args.all or not args.base:
         result = classify([], everything=True)
@@ -67,8 +66,6 @@ def main():
         else:
             result = classify(files)
     print(json.dumps(result, sort_keys=True))
-    if args.vso:
-        lablib.set_pipeline_variable('runContainers', str(result['runContainers']).lower())
 
 
 if __name__ == '__main__':

@@ -42,13 +42,9 @@ world_capacity = "60"
 # backed up. bots-budget keeps prevent_destroy; bots-dialog does not.
 # dialog_feed_enabled = true # navbar «Diálogos»: public allow-listed feed of the log (no player data)
 
-# State location of infra/cloud (required; deploy.py fills it from deploy.env).
-cloud_state = {
-  resource_group_name  = "rg-example-state"
-  storage_account_name = "stexamplestate"
-  container_name       = "tfstate-clubpenguin"
-  key                  = "cloud.tfstate"
-}
+# Public image packages.
+registry_prefix = "ghcr.io/alejoreyna/clubpenguinfork"
+
 ## Puffle: OAuth and music remain on each player's computer.
 ## Create the external puffle-service Secret before enabling.
 puffle_enabled         = false

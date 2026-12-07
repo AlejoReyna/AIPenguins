@@ -22,16 +22,19 @@ import re
 import sys
 from pathlib import Path
 
+EXPECTATIONS = ('images-only', 'registry-migration')
+
 LAB_NAMESPACES = {'clubpenguin', 'monitoring-lab'}
 KNOWN_TYPES = {
     'kubernetes_namespace_v1', 'kubernetes_secret_v1', 'kubernetes_persistent_volume_claim_v1',
     'kubernetes_stateful_set_v1', 'kubernetes_service_v1', 'kubernetes_deployment_v1',
-    'kubernetes_network_policy_v1', 'kubernetes_config_map_v1', 'helm_release', 'random_password',
+    'kubernetes_network_policy_v1', 'kubernetes_config_map_v1', 'helm_release', 'random_password', 'random_id',
 }
 # Delete/replace of these needs an explicit --allow-destructive naming the address.
 PROTECTED = [
     r'^kubernetes_namespace_v1\.', r'^kubernetes_persistent_volume_claim_v1\.', r'^kubernetes_stateful_set_v1\.',
-    r'^random_password\.', r'^kubernetes_secret_v1\.(postgres|grafana)\b', r'^helm_release\.',
+    r'^random_password\.', r'^kubernetes_secret_v1\.(postgres|grafana|registry)\b', r'^helm_release\.',
+    r'^random_id\.puffle_host_key\b', r'^kubernetes_secret_v1\.puffle_host_key\b',
     r'^kubernetes_deployment_v1\.cloudflared\b', r'^kubernetes_network_policy_v1\.web_from_cloudflared\b',
 ]
 # Changes to these can alter or endanger stored data: take a verified backup first.
@@ -99,7 +102,22 @@ def image_changes(before, after, paths):
     return result
 
 
-def summarize(plan):
+def added_play_url(before, after, public_hostname):
+    """Recognize the already-reviewed PLAY_URL addition without exposing env values."""
+    if not public_hostname:
+        return False
+    try:
+        old = before['spec'][0]['template'][0]['spec'][0]['container'][0]['env']
+        new = after['spec'][0]['template'][0]['spec'][0]['container'][0]['env']
+    except (KeyError, IndexError, TypeError):
+        return False
+    play_urls = [item for item in new if item.get('name') == 'PLAY_URL']
+    return (len(play_urls) == 1 and play_urls[0].get('value') == f'https://{public_hostname}'
+            and not play_urls[0].get('value_from')
+            and [item for item in new if item.get('name') != 'PLAY_URL'] == old)
+
+
+def summarize(plan, public_hostname=None):
     changes = []
     for resource in plan.get('resource_changes', []):
         change = resource['change']
@@ -118,6 +136,8 @@ def summarize(plan):
             'address': resource['address'], 'type': resource['type'], 'kind': kind, 'paths': paths,
             'images': {p: list(v) for p, v in image_changes(before, after, paths).items()} if kind == 'update' else {},
             'namespace': namespace,
+            'adds_play_url': resource['address'].startswith('kubernetes_deployment_v1.runtime[')
+            and added_play_url(before, after, public_hostname),
             'restarts': kind == 'update' and any(p.startswith('spec[0].template') for p in paths),
         })
     return changes
@@ -147,7 +167,7 @@ def classify(changes, live=None, allow_destructive=(), expect=None):
             backup_reasons.append(f'{address} ({kind})')
         if item['restarts']:
             notes.append(f'{address} will restart its pods')
-    if expect == 'images-only':
+    if expect in EXPECTATIONS:
         for item in changes:
             paths = item['paths']
             web_deadline = item['address'] == 'kubernetes_deployment_v1.web[0]'
@@ -155,8 +175,15 @@ def classify(changes, live=None, allow_destructive=(), expect=None):
                 p.endswith('.image') or (web_deadline and p.endswith('.progress_deadline_seconds'))
                 for p in paths))
             release_info = item['address'].startswith('kubernetes_config_map_v1.release')
+            if expect == 'registry-migration' and item['namespace'] == 'clubpenguin' and item['kind'] == 'update':
+                if (item['address'] == 'kubernetes_secret_v1.registry[0]'
+                        and paths == ['data..dockerconfigjson']):
+                    continue
+                if item.get('adds_play_url') and paths and all(
+                        p.endswith('.image') or p == 'spec[0].template[0].spec[0].container[0].env' for p in paths):
+                    continue
             if not (only_images or release_info):
-                blocked.append(f'{item["address"]}: a rollback to recorded image tags must change images only')
+                blocked.append(f'{item["address"]}: unexpected change for {expect}')
     return {'blocked': blocked, 'notes': notes, 'backup_required': bool(backup_reasons),
             'backup_reasons': backup_reasons, 'adoption_required': adoption}
 
@@ -189,7 +216,7 @@ def main():
     parser.add_argument('--plan', required=True, help='terraform show -json output ("-" for stdin)')
     parser.add_argument('--live', help='JSON like {"deployment/cloudflared": true}')
     parser.add_argument('--allow-destructive', default='', help='comma-separated exact addresses')
-    parser.add_argument('--expect', choices=['images-only'])
+    parser.add_argument('--expect', choices=EXPECTATIONS)
     parser.add_argument('--out', help='write the sanitized summary JSON here')
     args = parser.parse_args()
     plan = json.load(sys.stdin) if args.plan == '-' else json.loads(Path(args.plan).read_text())

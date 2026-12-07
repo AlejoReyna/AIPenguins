@@ -228,7 +228,7 @@ is `YYYY-MM-DD.jsonl` and whose date is more than 30 days before today UTC. The 
 exactly 30 days ago is kept. Any other name, and any symlink, is left in place. While the
 switch is off the directory is not created.
 
-There is no PostgreSQL table and no HTTP route. The log is not added to the Azure backup; it
+There is no PostgreSQL table and no HTTP route. The log is not added to the operator backup; it
 stays on the Pi. Read it from the operator Mac with `kubectl exec` or `kubectl cp`, then
 `scripts/bitacora.py` (standard library only). NetworkPolicies are unchanged: nothing new
 listens, Cloudflare Tunnel still reaches only the web pod, and `bots-metrics` / `bots-egress`
