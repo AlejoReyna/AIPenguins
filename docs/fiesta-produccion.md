@@ -25,7 +25,7 @@ menos uno: en producción nunca queda abierta a cualquiera.
 
    ```bash
    python3 scripts/tunnel.py start
-   python3 scripts/provision-party-guests.py
+   python3 scripts/provision-party-guests.py --private-dir ~/theCode/clubpenguin-lab/.local/bots
    ```
 
    Debe decir cuántas de las cinco cuentas existen y cuántas invitadas hay ya en el Secret.
@@ -45,10 +45,10 @@ menos uno: en producción nunca queda abierta a cualquiera.
 
    ```text
    CP_PARTY_ENABLED=true
-   CP_PARTY_PLAYERS=124
+   CP_PARTY_PLAYERS=124,125,155
    ```
 
-   `124` es el ID del pingüino de Alexis (el mismo de `CP_PUFFLE_WEB_PLAYERS`); separa varios
+   124, 125 y 155 son los pingüinos de Alexis (155 es «Alexis, the dev», el de los videos); separa varios
    con comas.
 
 5. **Plan y apply del operador** con el manifiesto que ya está desplegado:
@@ -72,7 +72,7 @@ menos uno: en producción nunca queda abierta a cualquiera.
 
    El mundo y los bots se reinician (unos segundos sin servidor).
 
-6. **Probar:** entrar con el pingüino 124 a la disco y escribir `/party`. Si las invitadas no
+6. **Probar:** entrar con uno de esos pingüinos a la disco y escribir `/party`. Si las invitadas no
    llegan, el propio juego avisa (bots que no responden o invitadas que faltan).
 
 Los siguientes despliegues del CD conservan la fiesta porque leen el mismo `deploy.env`.

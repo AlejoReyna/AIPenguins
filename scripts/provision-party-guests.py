@@ -28,7 +28,6 @@ import lablib  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 SQL = ROOT / 'scripts/party-guests.sql'
-PRIVATE = ROOT / '.local/bots/party-credentials.json'
 
 # Same accounts as containers/bots/bots/party.py GUESTS and production/lab/party_world.py.
 GUESTS = (
@@ -81,8 +80,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--execute', action='store_true')
     parser.add_argument('--kubeconfig', default='~/.kube/clubpenguin-pi.yaml')
-    parser.add_argument('--expected-node', default='penguin-pi')
+    parser.add_argument('--expected-node', help='default: CP_NODE_NAME from the private configuration')
+    parser.add_argument('--private-dir', default=str(ROOT / '.local/bots'),
+                        help='ignored private folder for party-credentials.json and Secret backups')
     args = parser.parse_args()
+    expected_node = args.expected_node or lablib.load_config()['CP_NODE_NAME']
+    private_path = Path(args.private_dir).expanduser() / 'party-credentials.json'
 
     kubeconfig = str(Path(args.kubeconfig).expanduser())
     config = json.loads(lablib.run(['kubectl', '--kubeconfig', kubeconfig, 'config', 'view', '-o', 'json'],
@@ -104,7 +107,7 @@ def main():
         return result.stdout
 
     nodes = json.loads(kube('get', 'nodes', '-o', 'json'))['items']
-    if len(nodes) != 1 or nodes[0]['metadata']['name'] != args.expected_node:
+    if len(nodes) != 1 or nodes[0]['metadata']['name'] != expected_node:
         lablib.fail('Unexpected node identity; no changes made.')
 
     def psql(sql, stdin=None):
@@ -130,10 +133,10 @@ def main():
         lablib.fail('Secret bot-credentials does not hold a {"bots": [...]} document.')
 
     private_doc = None
-    if PRIVATE.exists():
-        if PRIVATE.is_symlink() or PRIVATE.stat().st_uid != os.getuid() or PRIVATE.stat().st_mode & 0o077:
-            lablib.fail(f'{PRIVATE} must be a private (0600) regular file.')
-        private_doc = json.loads(PRIVATE.read_text())
+    if private_path.exists():
+        if private_path.is_symlink() or private_path.stat().st_uid != os.getuid() or private_path.stat().st_mode & 0o077:
+            lablib.fail(f'{private_path} must be a private (0600) regular file.')
+        private_doc = json.loads(private_path.read_text())
 
     existing = inventory()
     for row in existing.values():
@@ -168,16 +171,16 @@ def main():
     for name, nick, room in GUESTS:
         entries.append(guest_entry(name, nick, room, passwords.get(name) or secrets.token_urlsafe(16)))
     if private_doc is None:
-        PRIVATE.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-        fd = os.open(PRIVATE, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        private_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        fd = os.open(private_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(fd, 'w') as target:
             json.dump({'bots': entries}, target, indent=2, ensure_ascii=False)
     else:
         by_name = {str(b.get('username', '')).lower(): b for b in private_doc.get('bots', [])}
         if any(by_name.get(e['username'], {}).get('password') not in (None, e['password']) for e in entries):
-            lablib.fail(f'{PRIVATE} disagrees with the live Secret on a guest password; resolve it by hand.')
+            lablib.fail(f'{private_path} disagrees with the live Secret on a guest password; resolve it by hand.')
         if any(e['username'] not in by_name for e in entries):
-            lablib.write_private(PRIVATE, json.dumps({'bots': entries}, indent=2, ensure_ascii=False))
+            lablib.write_private(private_path, json.dumps({'bots': entries}, indent=2, ensure_ascii=False))
 
     # 2. Register missing accounts through Dash, as a player would.
     if missing:
@@ -211,9 +214,9 @@ def main():
     build_config(merged, {'BOTS_CAST_DIR': str(ROOT / 'containers/bots/cast')})  # same shape the pod loads
     if added:
         stamp = time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())
-        backup = PRIVATE.with_name(f'bot-credentials.before-party-{stamp}.json')
+        backup = private_path.with_name(f'bot-credentials.before-party-{stamp}.json')
         lablib.write_private(backup, json.dumps(secret_doc, indent=2, ensure_ascii=False))
-        staged = PRIVATE.with_name('bot-credentials.with-party.json')
+        staged = private_path.with_name('bot-credentials.with-party.json')
         lablib.write_private(staged, json.dumps(merged, indent=2, ensure_ascii=False))
         generated = kube('-n', 'clubpenguin', 'create', 'secret', 'generic', 'bot-credentials',
                          '--from-file=config.json=' + str(staged), '--dry-run=client', '-o', 'json')
