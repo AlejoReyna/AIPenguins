@@ -1,12 +1,13 @@
    // Reports the local avatar position for the page (navbar, dock on phones). Desktop included.
-   function setupMobileCamera()
+   // Lives in an engine-only class: shell.swf defines its own PuffleManager first, so a patch there never runs.
+   function setupMobileCamera(shell, engine)
    {
-      var owner = this;
-      if(this._engine.__glaciarCamera != undefined)
+      var owner = {_shell:shell,_engine:engine};
+      if(engine.__glaciarCamera != undefined)
       {
-         this._engine.__glaciarCamera.removeMovieClip();
+         engine.__glaciarCamera.removeMovieClip();
       }
-      var camera = this._engine.createEmptyMovieClip("__glaciarCamera",this._engine.getNextHighestDepth());
+      var camera = engine.createEmptyMovieClip("__glaciarCamera",engine.getNextHighestDepth());
       camera.onEnterFrame = function()
       {
          this.report();
@@ -44,7 +45,4 @@
             this.hadPlayer = true;
          }
       };
-   }
-   function updateMobileDock()
-   {
    }
