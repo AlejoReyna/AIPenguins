@@ -6,6 +6,7 @@
   Only top-level tests/test_*.py files are part of this service suite.
 """
 import argparse
+import os
 import sys
 import unittest
 from pathlib import Path
@@ -27,6 +28,8 @@ def main():
     sys.path.insert(0, str(TESTS_DIR))
     sys.path.insert(0, str(BOT_PACKAGE))
 
+    # Scene staging moves performers' home rooms; the suite runs the normal day.
+    os.environ.setdefault('BOTS_STAGED', '')
     loader = unittest.TestLoader()
     loader.sortTestMethodsUsing = None  # deterministic order for logs
     # Other experiments may have their own test packages under tests/. They
