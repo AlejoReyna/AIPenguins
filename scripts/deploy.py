@@ -93,10 +93,18 @@ def cmd_preflight(args):
     print(tunnel(ws, 'start').stdout.strip())
     verified = run([sys.executable, str(ROOT / 'scripts/tunnel.py'), 'verify', '--kubeconfig', cfg['CP_KUBECONFIG']], quiet=True)
     print(verified.stdout.strip())
+    if args.rollout:
+        nodes = json.loads(kubectl(cfg, 'get', 'nodes', '-o', 'json').stdout)['items']
+        conditions = nodes[0]['status']['conditions']
+        if not any(item['type'] == 'DiskPressure' and item['status'] == 'False' for item in conditions):
+            fail('The Raspberry Pi reports disk pressure or its disk conditions are unavailable.')
     command = ['ansible-playbook', 'preflight.yml',
                '-e', f'ansible_host={cfg["CP_PI_HOST"]}', '-e', f'ansible_user={cfg["CP_PI_USER"]}']
     if cfg['CP_SSH_CONFIG']:
         command += ['-e', f'ansible_ssh_common_args=-F {cfg["CP_SSH_CONFIG"]}']
+    if args.rollout:
+        # Image-only rollout overlaps the old and new images. It does not provision volumes.
+        command += ['-e', f'minimum_free_bytes={16 * 1024**3}']
     result = run(command, timeout=300, quiet=True, cwd=ROOT / 'ansible',
                  env={'ANSIBLE_STDOUT_CALLBACK': 'default', 'ANSIBLE_NOCOLOR': '1'})
     recap = [line for line in result.stdout.splitlines() if 'ok=' in line]
@@ -588,7 +596,9 @@ def cmd_cleanup(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest='command', required=True)
-    sub.add_parser('preflight').set_defaults(func=cmd_preflight)
+    p = sub.add_parser('preflight')
+    p.add_argument('--rollout', action='store_true', help='check capacity for a gated image rollout')
+    p.set_defaults(func=cmd_preflight)
     p = sub.add_parser('adopt', help='import the manually created tunnel connector into the state (dry run by default)')
     p.add_argument('--execute', action='store_true')
     p.set_defaults(func=cmd_adopt)
