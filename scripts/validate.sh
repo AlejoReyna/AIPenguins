@@ -11,10 +11,8 @@ trap 'rm -rf "$tf_data"' EXIT
 
 echo "== Terraform"
 terraform fmt -check -recursive infra
-for stack in cloud cluster; do
-  TF_DATA_DIR="$tf_data/$stack" terraform -chdir="infra/$stack" init -backend=false -input=false -no-color >/dev/null
-  TF_DATA_DIR="$tf_data/$stack" terraform -chdir="infra/$stack" validate -no-color
-done
+TF_DATA_DIR="$tf_data" terraform -chdir=infra/cluster init -backend=false -input=false -no-color >/dev/null
+TF_DATA_DIR="$tf_data" terraform -chdir=infra/cluster validate -no-color
 
 echo "== Ansible syntax"
 ansible-playbook -i ansible/inventory.ini ansible/preflight.yml --syntax-check
@@ -31,7 +29,7 @@ echo "== Python lint"
 command -v ruff >/dev/null || { echo "ruff not found: run scripts/install-tools.sh and add its ansible/bin to PATH" >&2; exit 1; }
 ruff check .
 
-# PyYAML is needed by the pipeline policy checks and their tests; never skip them silently.
+# PyYAML is needed by the GitHub Actions policy tests.
 if python3 -I -c 'import yaml' 2>/dev/null; then
   yaml_python=python3
 else
@@ -45,9 +43,6 @@ CP_TEST_QUIET=1 "$yaml_python" -I -m unittest discover -s scripts/tests -t scrip
 
 echo "== Web page unit tests"
 node --test tests/web/*.test.cjs
-
-echo "== Pipeline policy"
-"$yaml_python" -I scripts/lint_pipeline.py
 
 echo "== Helm render"
 helm template prometheus-lab prometheus --version 29.40.3 \

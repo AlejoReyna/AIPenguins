@@ -140,6 +140,25 @@ class RollbackScopeTests(unittest.TestCase):
         self.assertEqual(plan_gate.classify([item], expect='images-only')['blocked'], [])
 
 
+class RegistryMigrationTests(unittest.TestCase):
+    def test_migration_allows_only_the_planned_secret_and_play_url_changes(self):
+        secret = resource('kubernetes_secret_v1.registry[0]', ['update'],
+                          {'metadata': [{'namespace': 'clubpenguin'}], 'data': {'.dockerconfigjson': SECRET}},
+                          {'metadata': [{'namespace': 'clubpenguin'}], 'data': {'.dockerconfigjson': '{"auths":{}}'}})
+        runtime = deployment('kubernetes_deployment_v1.runtime["dash"]', 'old', 'new', 'dash')
+        for key in ('before', 'after'):
+            container = runtime['change'][key]['spec'][0]['template'][0]['spec'][0]['container'][0]
+            container['env'] = [{'name': 'POSTGRES_USER', 'value': 'houdini'}]
+        container['env'].append({'name': 'PLAY_URL', 'value': 'https://play.lab.dev'})
+        plan = {'resource_changes': [secret, runtime]}
+        changes = plan_gate.summarize(plan, 'play.lab.dev')
+        self.assertEqual(plan_gate.classify(changes, expect='registry-migration')['blocked'], [])
+        self.assertTrue(plan_gate.classify(changes, expect='images-only')['blocked'])
+        container['env'].append({'name': 'UNAPPROVED', 'value': 'on'})
+        self.assertTrue(plan_gate.classify(plan_gate.summarize(plan, 'play.lab.dev'),
+                                          expect='registry-migration')['blocked'])
+
+
 class NoSecretsTests(unittest.TestCase):
     def test_rendering_and_summary_never_include_attribute_values(self):
         after = {'metadata': [{'namespace': 'clubpenguin'}], 'data': {'POSTGRES_PASSWORD': SECRET}}

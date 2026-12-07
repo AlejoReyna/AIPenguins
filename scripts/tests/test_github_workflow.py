@@ -7,14 +7,14 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class WorkflowTests(unittest.TestCase):
-    def test_untrusted_prs_never_use_the_runner_or_azure(self):
+    def test_untrusted_prs_never_use_the_runner_or_write_packages(self):
         workflow = yaml.load((ROOT / '.github/workflows/ci.yml').read_text(), Loader=yaml.BaseLoader)
         self.assertEqual(workflow['on']['push']['branches'], ['main'])
         self.assertEqual(workflow['on']['pull_request']['branches'], ['main'])
         jobs = workflow['jobs']
         for name in ('validate', 'build-and-test'):
             self.assertEqual(jobs[name]['runs-on'], 'ubuntu-24.04')
-            self.assertNotIn('id-token', jobs[name].get('permissions', {}))
+            self.assertNotIn('packages', jobs[name].get('permissions', {}))
         job = jobs['deploy']
         self.assertIn("github.event_name == 'push'", job['if'])
         self.assertIn("github.ref == 'refs/heads/main'", job['if'])
@@ -22,7 +22,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(job['needs'], 'build-and-test')
         self.assertEqual(job['concurrency']['cancel-in-progress'], 'false')
         runs = '\n'.join(s.get('run', '') for s in job['steps'])
-        for required in ('github_deploy_guard.py', '--expect images-only', '--expect-sha256',
+        for required in ('github_deploy_guard.py', '--expect "$PLAN_EXPECT"', '--expect-sha256',
                          '--skip-game-journey', 'deploy.py cleanup'):
             self.assertIn(required, runs)
         self.assertNotIn('terraform apply', runs)

@@ -7,6 +7,14 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
+      publish_only:
+        description: Build, test and publish ARM64 packages without deploying
+        type: boolean
+        default: false
+      registry_migration:
+        description: Allow the one-time update of the old registry credential and play URL
+        type: boolean
+        default: false
       deploy:
         description: Apply reviewed image updates after CI (main only)
         type: boolean
@@ -58,12 +66,12 @@ jobs:
         run: python3 scripts/test-containers.py --tag "$GITHUB_SHA" --web-tag "$GITHUB_SHA" --bots-tag "$GITHUB_SHA" --puffle
 
   deploy:
-    name: Deploy tested image updates to the Pi
+    name: Publish and deploy tested images
     needs: build-and-test
     if: >-
       github.ref == 'refs/heads/main' &&
-      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy)) &&
-      vars.CP_AUTO_DEPLOY_ENABLED == 'true'
+      ((github.event_name == 'push' && vars.CP_AUTO_DEPLOY_ENABLED == 'true') ||
+       (github.event_name == 'workflow_dispatch' && (inputs.deploy || inputs.publish_only)))
     runs-on: [self-hosted, macOS, ARM64, clubpenguin-lab]
     environment: clubpenguin-lab
     concurrency:
@@ -72,12 +80,14 @@ jobs:
     timeout-minutes: 240
     permissions:
       contents: read
-      id-token: write
+      packages: write
     env:
       BUILD_BUILDID: ${{ github.run_id }}
       BUILD_BUILDNUMBER: ${{ github.run_number }}
       BUILD_SOURCEBRANCH: ${{ github.ref }}
       PLAN_RUN_ID: run-${{ github.run_id }}-${{ github.run_attempt }}
+      CP_REGISTRY: ${{ vars.CP_REGISTRY }}
+      PLAN_EXPECT: ${{ github.event_name == 'workflow_dispatch' && inputs.registry_migration && 'registry-migration' || 'images-only' }}
       CP_NODE_NAME: ${{ vars.CP_NODE_NAME }}
       CP_PROXY_EXTRA_HOSTS: ${{ vars.CP_PROXY_EXTRA_HOSTS }}
       TF_VAR_bots_enabled: 'true'
@@ -101,40 +111,32 @@ jobs:
       # switch ConfigMap are applied by the operator plan, and CD keeps them from being retired.
       TF_VAR_dialog_feed_enabled: 'true'
       CP_PANEL_SHOW_PLAYERS: 'true'
-      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
-      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
-      ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-      CP_AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Isolate run files and Azure CLI credentials
+      - name: Isolate run files
         run: |
-          echo "AZURE_CONFIG_DIR=$RUNNER_TEMP/clubpenguin-azure-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_ENV"
           echo "RELEASE_FILE=$RUNNER_TEMP/clubpenguin-release-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.json" >> "$GITHUB_ENV"
           echo "MANIFEST_FILE=$RUNNER_TEMP/clubpenguin-manifest-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.json" >> "$GITHUB_ENV"
       - name: Refuse an obsolete commit
         run: test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
       - name: Require explicit private configuration
+        if: ${{ !inputs.publish_only }}
         run: |
           set -euo pipefail
-          test -n "$ARM_CLIENT_ID" && test -n "$ARM_TENANT_ID" && test -n "$ARM_SUBSCRIPTION_ID"
           case "$TF_VAR_bots_provider_mode" in api|simulated) ;; *) exit 1 ;; esac
-      - uses: azure/login@v2
-        with:
-          client-id: ${{ vars.AZURE_CLIENT_ID }}
-          tenant-id: ${{ vars.AZURE_TENANT_ID }}
-          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
       - name: Verify the Pi and the active bot provider
+        if: ${{ !inputs.publish_only }}
         run: |
-          python3 scripts/deploy.py preflight
+          python3 scripts/deploy.py preflight --rollout
           python3 scripts/github_deploy_guard.py
       # This job is the only one on the operator's Mac; Docker Desktop must be
       # running there, but a reboot or an update can leave it off at run time.
-      - name: Ensure the Docker daemon is running
+      - name: Ensure the release tooling is ready
         run: |
+          command -v crane >/dev/null || { echo 'Install crane on the Mac runner' >&2; exit 1; }
           for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
             docker info >/dev/null 2>&1 && exit 0
             if [ "$attempt" -eq 1 ]; then open -a Docker; fi
@@ -143,54 +145,46 @@ jobs:
           echo "Docker Desktop did not come up on the Mac runner" >&2
           exit 1
       - name: Resolve and test ARM64 release
+        env:
+          CP_REGISTRY_PUSH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           media_cache="$HOME/.clubpenguin-lab/source-cache"
           media_revision="$(jq -er '."vanilla-media".revision | select(test("^[0-9a-f]{40}$"))' sources.json)"
-          mkdir -p -m 700 "$media_cache"
+          (umask 077 && mkdir -p "$media_cache")
           mkdir -p vendor
           ln -s "$media_cache/vanilla-media-$media_revision" vendor/vanilla-media
           python3 scripts/release.py resolve --out "$RELEASE_FILE"
           caffeinate -is python3 scripts/release.py build --release "$RELEASE_FILE" --platform linux/arm64
-      - name: Refresh Azure login for publication
-        uses: azure/login@v2
-        with:
-          client-id: ${{ vars.AZURE_CLIENT_ID }}
-          tenant-id: ${{ vars.AZURE_TENANT_ID }}
-          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
       - name: Publish images and save manifest
+        env:
+          CP_REGISTRY_PUSH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
           caffeinate -is python3 scripts/release.py publish --release "$RELEASE_FILE"
           python3 scripts/release.py manifest --release "$RELEASE_FILE" --out "$MANIFEST_FILE"
+      - name: Verify that every release image is public
+        if: ${{ !inputs.publish_only }}
+        run: python3 scripts/release.py verify-public --manifest "$MANIFEST_FILE"
       - name: Plan and gate image updates
-        run: python3 scripts/deploy.py plan --manifest "$MANIFEST_FILE" --expect images-only
-      # Publish of the web image can take most of an hour. The login from the
-      # publication step is then too old for `az storage` during the pre-apply backup.
-      - name: Refresh Azure login for apply
-        uses: azure/login@v2
-        with:
-          client-id: ${{ vars.AZURE_CLIENT_ID }}
-          tenant-id: ${{ vars.AZURE_TENANT_ID }}
-          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+        if: ${{ !inputs.publish_only }}
+        run: python3 scripts/deploy.py plan --manifest "$MANIFEST_FILE" --expect "$PLAN_EXPECT"
       - name: Apply the exact gated plan
+        if: ${{ !inputs.publish_only }}
         run: |
           set -euo pipefail
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          python3 scripts/deploy.py preflight --rollout
           python3 scripts/github_deploy_guard.py
           plan_sha="$(python3 -c 'import json,os,sys; sys.path.insert(0,"scripts"); import lablib; p=lablib.RunDir(run_id=os.environ["PLAN_RUN_ID"],create=False).sub("evidence")/"plan-summary.json"; print(json.loads(p.read_text())["plan_sha256"])')"
-          caffeinate -is python3 scripts/deploy.py apply --expect-sha256 "$plan_sha" --backup auto --expect images-only
+          caffeinate -is python3 scripts/deploy.py apply --expect-sha256 "$plan_sha" --backup auto --expect "$PLAN_EXPECT"
       - name: Verify without registering accounts
+        if: ${{ !inputs.publish_only }}
         run: python3 scripts/deploy.py verify --manifest "$MANIFEST_FILE" --skip-game-journey --require-public
-      - name: Refresh Azure login for release history
-        uses: azure/login@v2
-        with:
-          client-id: ${{ vars.AZURE_CLIENT_ID }}
-          tenant-id: ${{ vars.AZURE_TENANT_ID }}
-          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
       - name: Record verified release
+        if: ${{ !inputs.publish_only }}
         run: python3 scripts/deploy.py record --manifest "$MANIFEST_FILE"
       - name: Remove private run state
         if: always()
         run: |
           python3 scripts/deploy.py cleanup || true
-          python3 -c 'import os, pathlib, shutil; [pathlib.Path(os.environ[k]).unlink(missing_ok=True) for k in ("RELEASE_FILE", "MANIFEST_FILE") if os.environ.get(k)]; p=os.environ.get("AZURE_CONFIG_DIR"); shutil.rmtree(p, ignore_errors=True) if p else None'
+          python3 -c 'import os, pathlib; [pathlib.Path(os.environ[k]).unlink(missing_ok=True) for k in ("RELEASE_FILE", "MANIFEST_FILE") if os.environ.get(k)]'

@@ -7,13 +7,13 @@ from the operator Mac, or from the same Mac acting as the self-hosted GitHub Act
 
 | Where | Needs |
 |---|---|
-| Operator Mac (Apple silicon) | Docker with Buildx, Terraform, Azure CLI, kubectl, OpenSSH, Python 3.9+ for the scripts (standard library only) |
+| Operator Mac (Apple silicon) | Docker with Buildx, Terraform, crane, kubectl, OpenSSH, Python 3.9+ for the scripts (standard library only) |
 | Validation tools | `bash scripts/install-tools.sh [DIR]` installs pinned Terraform, Helm, Ansible and ruff, checking binary checksums. Ansible needs Python 3.12–3.14 (`PYTHON=...`) |
-| Raspberry Pi | ARM64, 8 GB RAM, 20 GiB free, K3s already installed (Ansible checks it and never reinstalls it) |
+| Raspberry Pi | ARM64, 8 GB RAM, 20 GiB free for setup or 16 GiB for an image rollout, K3s already installed (Ansible checks it and never reinstalls it) |
 
 ## Configuration
 
-The repository is anonymized: real hostnames, addresses and Azure names live outside Git and
+The repository is anonymized: real hostnames and addresses live outside Git and
 are resolved in this order:
 
 1. `CP_*` environment variables (for example, CI variables);
@@ -30,7 +30,9 @@ templates: `infra/*/backend.hcl` (remote state location) and `infra/*/terraform.
 | `CP_PUBLIC_HOSTNAME` | Public hostname; also the WebSocket origin the proxy accepts |
 | `CP_PI_HOST`, `CP_PI_USER` | SSH target for Ansible and the API tunnel |
 | `CP_LAN_CIDR` | LAN range allowed to reach the game NodePorts (`game-ingress`) |
-| `CP_ACR_NAME`, `CP_STATE_RESOURCE_GROUP`, `CP_STATE_STORAGE_ACCOUNT` | Registry and Terraform state storage |
+| `CP_REGISTRY` | GHCR prefix, e.g. `ghcr.io/alejoreyna/clubpenguinfork` |
+| `CP_TERRAFORM_STATE` | Private state on the Mac, default `~/.clubpenguin-lab/state/cluster.tfstate` |
+| `CP_BACKUP_LOCAL_DIR` | Private backups and release history, default `~/.clubpenguin-lab/backups` |
 | `CP_NODE_NAME` | Expected node name; the tunnel check refuses any other cluster |
 | `CP_RELEASE_PINS` | Components to keep at a fixed tag, e.g. `database=lab-002` |
 | `CP_PUFFLE_ENABLED`, `CP_PUFFLE_ALLOWED_PLAYERS` | Puffle switch and optional pilot allowlist |
@@ -48,16 +50,11 @@ python3 scripts/tunnel.py start           # SSH tunnel to the API on 127.0.0.1:1
 python3 scripts/tunnel.py verify          # it is the expected node, ARM64 and Ready
 ```
 
-The remote state container is created once, outside the state it will hold. After that the
-operator applies `infra/cloud` (backup container and the Pi's read-only pull token) with their
-own Azure permissions:
-
-```bash
-az storage container create --account-name "<state account>" --auth-mode login \
-  --name tfstate-clubpenguin --public-access off
-terraform -chdir=infra/cloud init -backend-config=backend.hcl
-terraform -chdir=infra/cloud plan -out=cloud.tfplan && terraform -chdir=infra/cloud apply cloud.tfplan
-```
+Keep Terraform state in a private directory outside the checkout. Existing deployments must copy
+their populated state to that location before using CD. For a fresh cluster, use Terraform
+directly for the first reviewed plan and apply, with the absolute local backend path and your
+private variables. The deployment scripts require a populated state file to guard against
+accidentally planning a fresh installation against the production Pi.
 
 ## Releases
 
@@ -70,7 +67,7 @@ terraform -chdir=infra/cloud plan -out=cloud.tfplan && terraform -chdir=infra/cl
 - A tag that already exists in the registry is reused, never rebuilt. `latest` is never used,
   images must be `linux/arm64`, and images built with stub media are refused.
 - The manifest links commit, tags, digests and platform. After a verified deploy it is stored in
-  Blob as `releases/<UTC>-<commit>.json`, which is what rollbacks read.
+  the private Mac backup directory as `releases/<UTC>-<commit>.json`, which rollbacks read.
 
 ```bash
 python3 scripts/release.py resolve --out release.json          # tags; queries the registry
@@ -84,11 +81,11 @@ python3 scripts/release.py manifest --release release.json --out manifest.json
 `scripts/deploy.py` owns `infra/cluster`:
 
 ```bash
-python3 scripts/deploy.py preflight                         # Azure identity, tunnel, node, Ansible
+python3 scripts/deploy.py preflight                         # private state, tunnel, node, Ansible
 python3 scripts/deploy.py plan --manifest manifest.json     # saved plan, summary and SHA-256
 python3 scripts/deploy.py apply --expect-sha256 <sha>       # backup if needed, then that exact plan
 python3 scripts/deploy.py verify --manifest manifest.json   # images, rollouts, connectivity
-python3 scripts/deploy.py record --manifest manifest.json   # store the manifest in Blob
+python3 scripts/deploy.py record --manifest manifest.json   # store the manifest on the Mac
 python3 scripts/deploy.py cleanup                           # delete the plan, close this run's tunnel
 ```
 
@@ -110,17 +107,21 @@ resource makes `apply` take and verify a backup first, and `--backup never` is t
 
 1. **Validate** (GitHub-hosted Ubuntu, no credentials): `scripts/validate.sh` checks Terraform
    format and validity, Ansible syntax, Python compilation, ruff, the script unit tests, the web
-   tests, the Azure Pipelines policy, and both Helm renders.
+   tests, and both Helm renders.
 2. **Build and test** (GitHub-hosted, no credentials): native images with stub media; the bots,
    puffle and production suites inside the runtime image with `--network none`; a backup and
    restore test against a disposable PostgreSQL; and an end-to-end run with a real Houdini,
    simulated bots and the puffle on an isolated network.
-3. **Deploy** (only on `main`, only when the repository variable `CP_AUTO_DEPLOY_ENABLED` is
-   `true`): runs on the self-hosted Mac in the `clubpenguin-lab` environment, authenticates to
-   Azure with OIDC, refuses a commit that is no longer the tip of `main`, builds and publishes
-   ARM64 images, then plans with `--expect images-only`, applies the gated plan by SHA-256,
-   verifies the public site and records the release. One concurrency group serializes deploys
-   and backups. A manual run is `gh workflow run ci.yml --ref main -f deploy=true`.
+3. **Publish and deploy** runs on the Mac from `main`, with automatic deployment controlled by
+   `CP_AUTO_DEPLOY_ENABLED`. The branch-restricted job publishes to GHCR with `GITHUB_TOKEN`
+   and verifies each digest can be read anonymously before deploying. It plans with
+   `--expect images-only`, applies the gated plan by SHA-256, verifies the public site and
+   records the release. The rollout checks for 16 GiB of free space and a node without disk pressure before building and again immediately before applying. One concurrency group serializes deployment and backups.
+
+For the first publication, run `gh workflow run ci.yml --ref main -f publish_only=true`. Set
+each package's visibility to Public from its GitHub package settings. Then run
+`gh workflow run ci.yml --ref main -f deploy=true` to deploy. Use `-f registry_migration=true`
+for the first deployment from the old registry. The migration gate also permits clearing the old registry credential and adding the reviewed public play URL. Subsequent deployments use the normal gate.
 
 Changes beyond image updates (new resources, policies, settings) are planned and applied by the
 operator with the commands above, then later releases flow through CD again.
@@ -130,25 +131,20 @@ apply [`scripts/lab-welcome-puffle.sql`](../scripts/lab-welcome-puffle.sql) in a
 ARM64 release tests apply the same migration to the disposable database when its image is pinned.
 GitHub Actions checks for the table on the live database before deploying the new images.
 
-`azure-pipelines.yml` describes the same flow as five Azure DevOps stages (validate, test,
-release, apply behind an Azure DevOps environment, cleanup). CI checks it against a policy
-(`scripts/lint_pipeline.py`), but GitHub Actions is the active path.
-
 ## Backups and restore
 
 - `scripts/backup.py` runs `pg_dump` in `postgres-0`, restores the dump into a throwaway
-  `verify_*` database, reads the accounts back, drops only that database, then uploads the dump
-  and a SHA-256 manifest to Blob. A private local copy is kept under `~/.clubpenguin-lab/backups/`.
+  `verify_*` database, reads the accounts back and drops that database. The dump and SHA-256
+  manifest are saved privately in `CP_BACKUP_LOCAL_DIR`.
 - `scripts/backup-operator-state.py` saves what the database dump does not cover: external
-  Secrets, the bots spend ledger and a consistent SQLite snapshot of paired puffle devices.
-  The dialog log (PVC `bots-dialog`) is not part of this backup and is not uploaded to Azure.
-  It stays on the Pi. Losing the card loses the log; the spend ledger is still in the backup.
+  Secrets, the Terraform state, the bots spend ledger and a consistent SQLite snapshot of paired puffle devices.
+  The dialog log (PVC `bots-dialog`) stays on the Pi.
 - `.github/workflows/backup.yml` runs both every day at 12:00 UTC on the self-hosted runner
   when `CP_BACKUP_ENABLED` is `true`; the Pi must be on for a backup to happen.
 - `scripts/restore_verify.py` proves that a recorded backup restores (size and SHA-256 checked,
   restored into a throwaway `restore_*` database) without touching the live one.
 
-A backup only counts as valid once it has been restored and read back.
+Database dumps are verified through a restore and readback. The Mac backups share the same disk as the state file. Keep a second private copy if that disk must be recoverable.
 
 ## Rollback
 
@@ -247,11 +243,8 @@ prove the disk; that line is real log data and ages out with everything else.
 
 ## Maintenance notes
 
-- The Pi's registry pull token is time-limited (`infra/cloud`); rotate it before it expires.
 - The Cloudflare connector and its policy were first created by hand. `deploy.py adopt` imports
   them into the state, and deploys always pass `cloudflared_enabled=true`, so a clean checkout can
   never remove the tunnel.
 - Before powering the Pi off, take a backup and shut down cleanly. After boot, check that the
   node is Ready, volumes are mounted, pods are available and a test account can log in.
-- Azure spend is limited to a Basic registry and blob storage. A managed cluster was deliberately
-  avoided.

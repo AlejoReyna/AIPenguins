@@ -1,5 +1,0 @@
-subscription_id         = "00000000-0000-0000-0000-000000000000"
-registry_name           = "exampleacr"
-registry_resource_group = "rg-example-acr"
-storage_account_name    = "stexamplestate"
-storage_resource_group  = "rg-example-state"

@@ -1,6 +1,2 @@
-resource_group_name  = "rg-example-state"
-storage_account_name = "stexamplestate"
-container_name       = "tfstate-clubpenguin"
-key                  = "cluster.tfstate"
-use_azuread_auth     = true
-
+# Use the absolute path to the private migrated local state on the Mac runner.
+path = "/Users/operator/.clubpenguin-lab/state/cluster.tfstate"

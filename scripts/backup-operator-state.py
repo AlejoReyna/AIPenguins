@@ -3,7 +3,6 @@
 from datetime import datetime, timezone
 import hashlib
 import os
-from pathlib import Path
 import subprocess
 
 import lablib
@@ -11,16 +10,18 @@ import tunnel
 
 
 def main():
-    cfg = lablib.load_config('backup')
+    cfg = lablib.load_config()
     ok, message = tunnel.verify_target(cfg['CP_KUBECONFIG'], cfg['CP_NODE_NAME'])
     if not ok:
         raise SystemExit(message)
     os.umask(0o077)
     stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
-    directory = Path.home() / '.clubpenguin-lab/backups/operator' / stamp
+    directory = lablib.backup_root(cfg) / 'operator' / stamp
     directory.mkdir(parents=True, mode=0o700)
     command = ['kubectl', '--kubeconfig', cfg['CP_KUBECONFIG'], '--context', 'default', '-n', 'clubpenguin']
-    written = []
+    state = directory / 'cluster.tfstate'
+    lablib.write_private(state, lablib.state_path(cfg).read_text())
+    written = [state]
 
     def capture(name, args, optional=False):
         result = subprocess.run(command + args, capture_output=True, timeout=60)
@@ -51,14 +52,7 @@ def main():
     manifest = {'created_utc': stamp, 'files': {p.name: {'sha256': hashlib.sha256(p.read_bytes()).hexdigest(),
                                                         'bytes': p.stat().st_size} for p in written}}
     lablib.write_json(directory / 'manifest.json', manifest)
-    for path in written + [directory / 'manifest.json']:
-        result = subprocess.run(['az', 'storage', 'blob', 'upload', '--account-name', cfg['CP_STATE_STORAGE_ACCOUNT'],
-                                 '--container-name', cfg['CP_BACKUP_CONTAINER'], '--auth-mode', 'login',
-                                 '--name', f'operator/{stamp}/{path.name}', '--file', str(path),
-                                 '--overwrite', 'false', '--only-show-errors', '-o', 'none'], capture_output=True, timeout=120)
-        if result.returncode:
-            raise SystemExit('Operator backup upload failed; private local copy retained.')
-    print(f'Private operator backup: {len(written)} files saved and uploaded; values not printed.')
+    print(f'Private operator backup: {len(written)} files saved locally.')
 
 
 if __name__ == '__main__':

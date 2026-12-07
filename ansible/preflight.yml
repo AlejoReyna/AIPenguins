@@ -13,11 +13,13 @@
           - ansible_facts.memtotal_mb >= 7000
         fail_msg: This lab requires an ARM64 Raspberry Pi with 8 GB of RAM.
 
-    - name: Require at least 20 GiB free on the root filesystem
+    - name: Require free space on the root filesystem
       ansible.builtin.assert:
         that:
           - item.size_available >= minimum_free_bytes | int
-        fail_msg: Free up storage before deploying images and persistent volumes.
+        fail_msg: >-
+          Root has {{ (item.size_available / (1024 ** 3)) | round(2) }} GiB free.
+          This operation requires {{ ((minimum_free_bytes | int) / (1024 ** 3)) | int }} GiB.
       loop: "{{ ansible_facts.mounts | selectattr('mount', 'equalto', '/') | list }}"
       loop_control:
         label: "{{ item.mount }}"

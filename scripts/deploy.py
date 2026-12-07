@@ -1,19 +1,16 @@
 #!/usr/bin/env python3
 """Deployment steps for the Raspberry Pi, run by the trusted Mac agent.
 
-  preflight   Azure identity, tunnel, dedicated kubeconfig target and Ansible preflight
+  preflight   private state, tunnel, dedicated kubeconfig target and Ansible preflight
   adopt       import the manually created Cloudflare connector into the state (dry run first)
   plan        saved Terraform plan for infra/cluster + policy gate (no apply)
   apply       backup if required, then apply exactly the saved plan
   verify      rollout, images, HTTP, WebSocket, game journey, Prometheus, public edge
-  record      store the release manifest in Blob after a verified deployment
+  record      store the release manifest locally after a verified deployment
   evidence    copy non-secret evidence to a folder, refusing if it looks sensitive
   cleanup     close a tunnel this run opened and delete this run's private workspace
 
-Only `infra/cluster` is managed here. `infra/cloud` (ACR token, backup container) needs
-broader Azure rights and is applied by an operator, never by the release identity.
-Every command is meant to run inside an AzureCLI@2 task when it talks to Azure, so the
-federated login is isolated from the operator's own `az` session.
+The Mac runner holds the private Terraform state and release history.
 
 Nothing here prints credentials, plans, state, Secret contents or the environment.
 """
@@ -53,25 +50,11 @@ def kubectl(cfg, *args, timeout=60, check=True):
                timeout=timeout, check=check, quiet=True)
 
 
-def azure_identity(cfg):
-    result = run(['az', 'account', 'show', '--query', '{id:id,tenant:tenantId}', '-o', 'json'], quiet=True)
-    info = json.loads(result.stdout)
-    wanted = cfg.get('CP_AZURE_SUBSCRIPTION_ID')
-    if wanted and wanted.lower() != info['id'].lower():
-        fail('The Azure login is not the expected subscription (CP_AZURE_SUBSCRIPTION_ID)')
-    return info
-
-
-def terraform_env(cfg, ws):
-    info = azure_identity(cfg)
+def terraform_env(ws):
     cache = Path.home() / '.clubpenguin-lab/plugin-cache'
     cache.mkdir(parents=True, exist_ok=True, mode=0o700)
-    # CI sets ARM_USE_OIDC for the job, but Terraform would then re-exchange the GitHub job
-    # assertion on every backend/provider call. After a long publish or pre-apply backup that
-    # exchange fails with "job is already completed" even though azure/login refreshed `az`.
-    return {'TF_DATA_DIR': str(ws.sub('tfdata')), 'TF_IN_AUTOMATION': '1', 'TF_INPUT': '0',
-            'TF_PLUGIN_CACHE_DIR': str(cache), 'ARM_SUBSCRIPTION_ID': info['id'], 'ARM_TENANT_ID': info['tenant'],
-            'ARM_USE_AZUREAD': 'true', 'ARM_USE_CLI': 'true', 'ARM_USE_OIDC': 'false'}
+    return {'TF_DATA_DIR': str(ws.sub('tfdata')), 'TF_IN_AUTOMATION': '1',
+            'TF_INPUT': '0', 'TF_PLUGIN_CACHE_DIR': str(cache)}
 
 
 def terraform(env, *args, check=True, timeout=1800):
@@ -105,20 +88,28 @@ def cmd_preflight(args):
     cfg = lablib.load_config('plan')
     ws = workspace()
     print('Pruned stale run directories:', ws.prune_stale() or 'none')
-    azure_identity(cfg)
-    print('Azure identity confirmed (subscription id not printed).')
+    lablib.state_path(cfg)
+    print('Private Terraform state found on the runner.')
     print(tunnel(ws, 'start').stdout.strip())
     verified = run([sys.executable, str(ROOT / 'scripts/tunnel.py'), 'verify', '--kubeconfig', cfg['CP_KUBECONFIG']], quiet=True)
     print(verified.stdout.strip())
+    if args.rollout:
+        nodes = json.loads(kubectl(cfg, 'get', 'nodes', '-o', 'json').stdout)['items']
+        conditions = nodes[0]['status']['conditions']
+        if not any(item['type'] == 'DiskPressure' and item['status'] == 'False' for item in conditions):
+            fail('The Raspberry Pi reports disk pressure or its disk conditions are unavailable.')
     command = ['ansible-playbook', 'preflight.yml',
                '-e', f'ansible_host={cfg["CP_PI_HOST"]}', '-e', f'ansible_user={cfg["CP_PI_USER"]}']
     if cfg['CP_SSH_CONFIG']:
         command += ['-e', f'ansible_ssh_common_args=-F {cfg["CP_SSH_CONFIG"]}']
+    if args.rollout:
+        # Image-only rollout overlaps the old and new images. It does not provision volumes.
+        command += ['-e', f'minimum_free_bytes={16 * 1024**3}']
     result = run(command, timeout=300, quiet=True, cwd=ROOT / 'ansible',
                  env={'ANSIBLE_STDOUT_CALLBACK': 'default', 'ANSIBLE_NOCOLOR': '1'})
     recap = [line for line in result.stdout.splitlines() if 'ok=' in line]
     print('Ansible preflight passed:', ' '.join(recap[-1].split()[1:]) if recap else 'ok')
-    evidence(ws, 'preflight.json', {'azure_subscription_matches': True, 'node_verified': True,
+    evidence(ws, 'preflight.json', {'private_state_present': True, 'node_verified': True,
                                     'ansible_preflight': 'passed', 'created_utc': time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())})
 
 
@@ -144,7 +135,7 @@ def puffle_settings(manifest, cfg):
 def cmd_plan(args):
     cfg = lablib.load_config('plan')
     ws = workspace()
-    env = terraform_env(cfg, ws)
+    env = terraform_env(ws)
     manifest = json.loads(Path(args.manifest).read_text())
     if bool(cfg['CP_PUFFLE_WEB_PLAYERS']) != bool(cfg['CP_PUFFLE_SPOTIFY_CLIENT_ID']):
         lablib.fail('Set both CP_PUFFLE_WEB_PLAYERS and CP_PUFFLE_SPOTIFY_CLIENT_ID for the web pilot.')
@@ -160,18 +151,15 @@ def cmd_plan(args):
         'dialog_feed_enabled': cfg['CP_DIALOG_FEED_ENABLED'] == 'true',
         'proxy_extra_hosts': [x for x in cfg['CP_PROXY_EXTRA_HOSTS'].split(',') if x],
         'public_hostname': cfg['CP_PUBLIC_HOSTNAME'], 'kubeconfig_path': cfg['CP_KUBECONFIG'], 'lan_cidr': cfg['CP_LAN_CIDR'],
-        'cloud_state': {'resource_group_name': cfg['CP_STATE_RESOURCE_GROUP'],
-                        'storage_account_name': cfg['CP_STATE_STORAGE_ACCOUNT'],
-                        'container_name': cfg['CP_STATE_CONTAINER'], 'key': cfg['CP_CLOUD_STATE_KEY']},
+        'registry_prefix': cfg['CP_REGISTRY'],
     })
-    lablib.write_private(ws.sub('config') / 'backend.hcl', lablib.render_hcl(lablib.backend_config(cfg, 'cluster')))
     lablib.write_private(ws.sub('config') / 'release.tfvars.json', json.dumps(values))
     print(tunnel(ws, 'start').stdout.strip())
     ok = run([sys.executable, str(ROOT / 'scripts/tunnel.py'), 'verify', '--kubeconfig', cfg['CP_KUBECONFIG']], quiet=True)
     print(ok.stdout.strip())
 
     terraform(env, 'init', '-input=false', '-reconfigure', '-lockfile=readonly', '-no-color',
-              f'-backend-config={ws.sub("config") / "backend.hcl"}')
+              f'-backend-config=path={lablib.state_path(cfg)}')
     live = live_objects(cfg)
     if not live['secret/cloudflared-token'] and not live['deployment/cloudflared']:
         print('NOTE: secret cloudflared-token is missing; the connector cannot start without it.')
@@ -188,7 +176,7 @@ def cmd_plan(args):
         fail('terraform plan failed:\n' + lablib.redact(result.stderr[-1500:]))
     plan_path.chmod(0o600)
     shown = terraform(env, 'show', '-json', '-no-color', str(plan_path))
-    changes = plan_gate.summarize(json.loads(shown.stdout))  # kept in memory; never written or printed
+    changes = plan_gate.summarize(json.loads(shown.stdout), cfg['CP_PUBLIC_HOSTNAME'])  # kept in memory; never written or printed
     verdict = plan_gate.classify(changes, live, [a for a in (args.allow_destructive or '').split(',') if a], args.expect)
     print(plan_gate.render(changes, verdict))
     digest = sha256_file(plan_path)
@@ -199,9 +187,6 @@ def cmd_plan(args):
     lablib.write_private(ws.sub('evidence') / 'plan-summary.md',
                          '# Terraform plan (infra/cluster)\n\n```\n' + plan_gate.render(changes, verdict) + '\n```\n')
     lablib.write_private(ws.path / 'allow-destructive', args.allow_destructive or '')
-    lablib.set_pipeline_variable('planSha256', digest)
-    lablib.set_pipeline_variable('planHasChanges', str(bool(changes)).lower())
-    lablib.set_pipeline_variable('backupRequired', str(verdict['backup_required']).lower())
     if verdict['blocked']:
         lablib.log_issue('error', 'Plan blocked by policy: ' + '; '.join(verdict['blocked'])[:600])
         raise SystemExit(2)
@@ -225,17 +210,14 @@ def cmd_adopt(args):
     """
     cfg = lablib.load_config('plan')
     ws = workspace()
-    env = terraform_env(cfg, ws)
-    lablib.write_private(ws.sub('config') / 'backend.hcl', lablib.render_hcl(lablib.backend_config(cfg, 'cluster')))
+    env = terraform_env(ws)
     base_vars = {'public_hostname': cfg['CP_PUBLIC_HOSTNAME'], 'kubeconfig_path': cfg['CP_KUBECONFIG'],
                  'lan_cidr': cfg['CP_LAN_CIDR'],
-                 'cloud_state': {'resource_group_name': cfg['CP_STATE_RESOURCE_GROUP'],
-                                 'storage_account_name': cfg['CP_STATE_STORAGE_ACCOUNT'],
-                                 'container_name': cfg['CP_STATE_CONTAINER'], 'key': cfg['CP_CLOUD_STATE_KEY']}}
+                 'registry_prefix': cfg['CP_REGISTRY']}
     lablib.write_private(ws.sub('config') / 'import.tfvars.json', json.dumps(base_vars))
     print(tunnel(ws, 'start').stdout.strip())
     terraform(env, 'init', '-input=false', '-reconfigure', '-lockfile=readonly', '-no-color',
-              f'-backend-config={ws.sub("config") / "backend.hcl"}')
+              f'-backend-config=path={lablib.state_path(cfg)}')
     in_state = set(terraform(env, 'state', 'list', '-no-color').stdout.split())
     live = live_objects(cfg)
     todo = []
@@ -277,12 +259,12 @@ def cmd_apply(args):
              '(pin the pool and agent name) and the plan must not have been cleaned up.')
     if sha256_file(plan_path) != args.expect_sha256:
         fail('The saved plan differs from the one that was reviewed; refusing to apply.')
-    env = terraform_env(cfg, ws)
+    env = terraform_env(ws)
     print(tunnel(ws, 'start').stdout.strip())
     # Re-evaluate the policy on the stored plan: the decision must not depend on the earlier job alone.
     shown = terraform(env, 'show', '-json', '-no-color', str(plan_path))
     allow = (ws.path / 'allow-destructive').read_text() if (ws.path / 'allow-destructive').exists() else ''
-    changes = plan_gate.summarize(json.loads(shown.stdout))
+    changes = plan_gate.summarize(json.loads(shown.stdout), cfg['CP_PUBLIC_HOSTNAME'])
     verdict = plan_gate.classify(changes, live_objects(cfg), [a for a in allow.split(',') if a], args.expect)
     if verdict['blocked']:
         fail('Plan blocked by policy at apply time: ' + '; '.join(verdict['blocked']))
@@ -301,8 +283,14 @@ def cmd_apply(args):
     else:
         print('Backup before apply: not required for this plan.')
 
+    lablib.state_path(cfg)
     started = time.time()
-    result = terraform(env, 'apply', '-input=false', '-lock-timeout=10m', '-no-color', str(plan_path), check=False, timeout=3600)
+    old_umask = os.umask(0o077)
+    try:
+        result = terraform(env, 'apply', '-input=false', '-lock-timeout=10m', '-no-color', str(plan_path),
+                           check=False, timeout=3600)
+    finally:
+        os.umask(old_umask)
     outcome = {'exit_code': result.returncode, 'seconds': round(time.time() - started),
                'applied_plan_sha256': args.expect_sha256, 'created_utc': time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}
     evidence(ws, 'apply.json', outcome)
@@ -569,15 +557,13 @@ def collect_diagnostics(cfg, ws):
 # --- record / evidence / cleanup ----------------------------------------------
 
 def cmd_record(args):
-    cfg = lablib.load_config('backup')
+    cfg = lablib.load_config()
     data = json.loads(Path(args.manifest).read_text())
     data['recorded_utc'] = time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())
     data['kind'] = 'rollback' if args.rollback else 'release'
     data['run'] = dict(data.get('run') or {}, recorded_by_build=os.environ.get('BUILD_BUILDID', 'local'))
-    stamped = Path(args.manifest).with_name('recorded-' + Path(args.manifest).name)
-    lablib.write_json(stamped, data)
-    name = release.upload_manifest(stamped, cfg)
-    print(f'Release manifest stored as {cfg["CP_BACKUP_CONTAINER"]}/{name}')
+    name = release.record_manifest(data, cfg)
+    print(f'Release manifest saved privately as {name}')
 
 
 def cmd_evidence(args):
@@ -610,19 +596,21 @@ def cmd_cleanup(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest='command', required=True)
-    sub.add_parser('preflight').set_defaults(func=cmd_preflight)
+    p = sub.add_parser('preflight')
+    p.add_argument('--rollout', action='store_true', help='check capacity for a gated image rollout')
+    p.set_defaults(func=cmd_preflight)
     p = sub.add_parser('adopt', help='import the manually created tunnel connector into the state (dry run by default)')
     p.add_argument('--execute', action='store_true')
     p.set_defaults(func=cmd_adopt)
     p = sub.add_parser('plan')
     p.add_argument('--manifest', required=True, help='release manifest with the image tags to deploy')
-    p.add_argument('--expect', choices=['images-only'], help='fail unless the plan only changes images (rollback)')
+    p.add_argument('--expect', choices=plan_gate.EXPECTATIONS, help='fail unless the plan only changes images (rollback)')
     p.add_argument('--allow-destructive', default='', help='exact addresses allowed to be deleted/replaced')
     p.set_defaults(func=cmd_plan)
     p = sub.add_parser('apply')
     p.add_argument('--expect-sha256', required=True, help='hash of the reviewed plan')
     p.add_argument('--backup', choices=['auto', 'always', 'never'], default='auto')
-    p.add_argument('--expect', choices=['images-only'])
+    p.add_argument('--expect', choices=plan_gate.EXPECTATIONS)
     p.set_defaults(func=cmd_apply)
     p = sub.add_parser('verify')
     p.add_argument('--manifest', required=True)
