@@ -33,7 +33,7 @@ menos uno: en producción nunca queda abierta a cualquiera.
 3. **Crear y vestir a las invitadas (escribe en la base de prod y en el Secret):**
 
    ```bash
-   python3 scripts/provision-party-guests.py --execute
+   python3 scripts/provision-party-guests.py --execute --private-dir ~/theCode/clubpenguin-lab/.local/bots
    ```
 
    Guarda las contraseñas en `.local/bots/party-credentials.json` (0600) antes de registrar,
