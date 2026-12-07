@@ -47,6 +47,9 @@ test('reads the views the patched login reports, per language', () => {
   assert.equal(es.view, 'newplayer');
   assert.equal(es.overlay, null);
   assert.ok(en.rect[0] > es.rect[0], 'English labels are shorter: the form starts further right');
+  // 2017 login.swf: «Nombre del pingüino:» starts at x≈155, so the frame must start left of it.
+  assert.ok(es.rect[0] <= 152, 'the Spanish name label is never cut on the left');
+  assert.ok(en.rect[2] >= 541, '"Remember me on this computer" is never cut on the right');
   assert.ok(Frame.parse('newplayer-noback', 'es').rect[3] < es.rect[3], 'without "Back" the form ends higher');
   assert.deepEqual(plain(Frame.parse('playerlogin', 'en').rect), plain(Frame.parse('playerlogin', 'es').rect));
   assert.deepEqual(plain(Frame.parse('newplayer', 'pt').rect), plain(es.rect), 'unknown language falls back to Spanish');
@@ -105,7 +108,9 @@ test('the form is drawn at about its original size, far larger than the whole st
     for (const lang of ['es', 'en']) {
       const {scale} = Frame.layout(Frame.parse('newplayer-noback', lang).rect, view);
       const whole = Math.min(view.viewWidth / 760, view.viewHeight / 480);
-      assert.ok(scale >= .99, `${phone} ${lang}: form drawn at ${scale.toFixed(2)}x`);
+      // The 2017 form is ~375 px wide with its labels: on 360-375 px phones it is drawn a little
+      // under 1x so the labels are never cut.
+      assert.ok(scale >= .85, `${phone} ${lang}: form drawn at ${scale.toFixed(2)}x`);
       assert.ok(scale > 1.5 * whole || view.viewWidth > view.viewHeight, `${phone} ${lang}: no better than the whole stage`);
     }
   }
