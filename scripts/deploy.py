@@ -336,11 +336,48 @@ def expected_images(manifest):
     return expected
 
 
+def _node_image_aliases(cfg):
+    """Map (node_name, repo_digest) -> set of all repo names/digests for that exact image on the node.
+
+    When an identical image is migrated from one registry to another, containerd keeps one image
+    entry with multiple RepoDigests and kubelet may report the older registry's digest in imageID.
+    """
+    nodes = json.loads(kubectl(cfg, 'get', 'nodes', '-o', 'json').stdout).get('items', [])
+    aliases = {}
+    for node in nodes:
+        node_name = node.get('metadata', {}).get('name', '')
+        for image in node.get('status', {}).get('images', []):
+            names = frozenset(image.get('names', ()))
+            for name in names:
+                if '@sha256:' in name:
+                    aliases[(node_name, name)] = names
+                    aliases[('', name)] = names
+    return aliases
+
+
+def _image_matches_digest(pod, status, want, node_aliases):
+    digest = status.get('imageID', '').split('@')[-1]
+    if digest == want['digest']:
+        return True
+    image_id = status.get('imageID', '').removeprefix('docker-pullable://')
+    spec_image = next(
+        (c.get('image', '') for c in pod.get('spec', {}).get('containers', ()) if c.get('name') == status['name']),
+        '',
+    )
+    repo = (spec_image or status.get('image', '')).rsplit(':', 1)[0]
+    if not image_id or not repo:
+        return False
+    node_name = pod.get('spec', {}).get('nodeName', '')
+    names = node_aliases.get((node_name, image_id)) or node_aliases.get(('', image_id), ())
+    return f'{repo}@{want["digest"]}' in names
+
+
 def check_images(cfg, manifest):
     pods = json.loads(kubectl(cfg, '-n', NAMESPACE, 'get', 'pods', '-o', 'json').stdout)['items']
     expected = expected_images(manifest)
     if any(p['metadata'].get('labels', {}).get('app') == 'puffle' for p in pods):
         expected['puffle'] = {'puffle': manifest['components']['runtime']}
+    node_aliases = None
     seen = set()
     for pod in pods:
         # A rolling update leaves the replaced pod Terminating (still Ready, old image) for its grace
@@ -355,11 +392,14 @@ def check_images(cfg, manifest):
             if not want:
                 continue
             tag = status['image'].rsplit(':', 1)[-1]
-            digest = status.get('imageID', '').split('@')[-1]
             if tag != want['tag']:
                 raise RuntimeError(f'{app}/{status["name"]} runs tag {tag}, expected {want["tag"]}')
-            if want.get('digest') and digest != want['digest']:
-                raise RuntimeError(f'{app}/{status["name"]} runs an image whose digest differs from the release manifest')
+            if want.get('digest'):
+                if status.get('imageID', '').split('@')[-1] != want['digest']:
+                    if node_aliases is None:
+                        node_aliases = _node_image_aliases(cfg)
+                    if not _image_matches_digest(pod, status, want, node_aliases):
+                        raise RuntimeError(f'{app}/{status["name"]} runs an image whose digest differs from the release manifest')
             if not status.get('ready'):
                 raise RuntimeError(f'{app}/{status["name"]} is not ready')
             seen.add((app, status['name']))
