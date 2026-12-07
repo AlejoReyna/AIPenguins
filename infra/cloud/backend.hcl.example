@@ -1,6 +1,0 @@
-resource_group_name  = "rg-example-state"
-storage_account_name = "stexamplestate"
-container_name       = "tfstate-clubpenguin"
-key                  = "cloud.tfstate"
-use_azuread_auth     = true
-

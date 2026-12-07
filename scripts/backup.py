@@ -1,16 +1,8 @@
 #!/usr/bin/env python3
-"""Back up the lab database, verify a separate restore, then upload to Azure.
+"""Create a private local database dump and verify it with a separate restore.
 
-Steps: pg_dump from postgres-0, restore into a throwaway `verify_*` database,
-read the data back, drop only that database, then upload the dump and a SHA256
-manifest to Blob. The live database is never written to.
-
-A backup taken *after* a change does not protect against that change, so the
-deploy flow runs this *before* applying any plan that touches data
-(see docs/operations.md).
-
-Must run under an Azure identity with data access to the backup container (in a
-pipeline: inside an AzureCLI@2 task).
+The live database is never written to. Plans that touch data take a backup
+before applying through scripts/deploy.py.
 """
 import argparse
 import hashlib
@@ -27,23 +19,18 @@ import lablib  # noqa: E402
 
 parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 parser.add_argument('--kubeconfig')
-parser.add_argument('--account', help='storage account (default: CP_STATE_STORAGE_ACCOUNT)')
-parser.add_argument('--container', help='blob container (default: CP_BACKUP_CONTAINER)')
 parser.add_argument('--local-dir', help='private local copy (default: ~/.clubpenguin-lab/backups)')
 parser.add_argument('--reason', default='manual', help='why this backup exists (stored in the manifest)')
 parser.add_argument('--json-out', help='write the non-secret manifest here as pipeline evidence')
-parser.add_argument('--no-upload', action='store_true', help='verify the restore but skip Azure (offline tests)')
 args = parser.parse_args()
 if not re.fullmatch(r'[A-Za-z0-9 _.:/@=-]{1,100}', args.reason):
     raise SystemExit('Invalid --reason')
 
-cfg = lablib.load_config(None if args.no_upload else 'backup')
-account = args.account or cfg['CP_STATE_STORAGE_ACCOUNT']
-container = args.container or cfg['CP_BACKUP_CONTAINER']
+cfg = lablib.load_config()
+if args.local_dir:
+    cfg['CP_BACKUP_LOCAL_DIR'] = args.local_dir
 kubeconfig = args.kubeconfig or cfg['CP_KUBECONFIG']
-local_root = Path(args.local_dir or os.environ.get('CP_BACKUP_LOCAL_DIR') or Path.home() / '.clubpenguin-lab/backups').expanduser()
-local_root.mkdir(parents=True, mode=0o700, exist_ok=True)
-local_root.chmod(0o700)
+local_root = lablib.backup_root(cfg)
 stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
 dump = local_root / (stamp + '.dump')
 base = ['kubectl', '--kubeconfig', kubeconfig, '--context', 'default', '-n', 'clubpenguin', 'exec']
@@ -93,26 +80,11 @@ metadata = {
     'restore_verified': True,
     'restored_accounts': accounts,
     'pg_dump': version,
-    'blob': f'postgres/{dump.name}',
+    'file': dump.name,
 }
 manifest = dump.with_suffix('.json')
 lablib.write_private(manifest, json.dumps(metadata, indent=2) + '\n')
-if not args.no_upload:
-    for file in [dump, manifest]:
-        uploaded = subprocess.run(
-            ['az', 'storage', 'blob', 'upload', '--account-name', account,
-             '--container-name', container, '--auth-mode', 'login',
-             '--name', 'postgres/' + file.name, '--file', str(file),
-             '--overwrite', 'false', '--only-show-errors', '-o', 'none'],
-            capture_output=True, text=True, timeout=600)
-        if uploaded.returncode != 0:
-            sys.stderr.write(uploaded.stderr or uploaded.stdout or 'az storage blob upload failed\n')
-            raise SystemExit(uploaded.returncode)
 if args.json_out:
     lablib.write_json(args.json_out, metadata)
 print(f'Backup and separate restore verified: {accounts} accounts, {metadata["bytes"]} bytes.')
-if args.no_upload:
-    print('Upload skipped (--no-upload).')
-else:
-    print(f'Uploaded: {container}/postgres/{dump.name}')
 print(f'Local copy: {dump}')

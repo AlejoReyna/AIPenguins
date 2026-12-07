@@ -28,13 +28,9 @@ SAMPLE_VALUES = {'192.168.0.10', '192.168.0.0/24'}
 HOSTNAME_RE = re.compile(r'^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$')
 IP_OR_HOST_RE = re.compile(r'^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$')
 USER_RE = re.compile(r'^[a-z_][a-z0-9_-]{0,31}$')
-AZURE_NAME_RE = re.compile(r'^[a-z0-9][a-z0-9-]{2,62}$')
-RG_RE = re.compile(r'^[\w.()-]{1,90}$')
 TAG_RE = re.compile(r'^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$')
-BLOB_RE = re.compile(r'^[a-z0-9]([a-z0-9-]{1,61}[a-z0-9])?$')
-KEY_RE = re.compile(r'^[A-Za-z0-9_./-]{1,200}$')
 CIDR_RE = re.compile(r'^(\d{1,3}\.){3}\d{1,3}/(\d|[12]\d|3[0-2])$')
-UUID_RE = re.compile(r'^[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$')
+REGISTRY_RE = re.compile(r'ghcr\.io/[a-z0-9][a-z0-9-]*/[a-z0-9][a-z0-9._-]*')
 RUN_DIR_RE = re.compile(r'^run-[A-Za-z0-9]+-[A-Za-z0-9]+$')
 
 # name -> (validator, default, description). default None means "no default".
@@ -44,13 +40,9 @@ CONFIG_SPEC = {
     'CP_PI_USER': (USER_RE, None, 'SSH user on the Raspberry Pi'),
     'CP_LAN_CIDR': (CIDR_RE, None, 'LAN range allowed to reach the game ports (network policy game-ingress)'),
     'CP_PROXY_EXTRA_HOSTS': (re.compile(r'^(?:[A-Za-z0-9][A-Za-z0-9.-]*(?:,[A-Za-z0-9][A-Za-z0-9.-]*)*)?$'), '', 'Comma-separated extra WebSocket origin hosts retained by clean checkouts'),
-    'CP_ACR_NAME': (AZURE_NAME_RE, None, 'Name of the existing Azure Container Registry'),
-    'CP_STATE_RESOURCE_GROUP': (RG_RE, None, 'Resource group of the Terraform state account'),
-    'CP_STATE_STORAGE_ACCOUNT': (BLOB_RE, None, 'Storage account for Terraform state and backups'),
-    'CP_STATE_CONTAINER': (BLOB_RE, 'tfstate-clubpenguin', 'Blob container for Terraform state'),
-    'CP_CLUSTER_STATE_KEY': (KEY_RE, 'cluster.tfstate', 'State blob of infra/cluster'),
-    'CP_CLOUD_STATE_KEY': (KEY_RE, 'cloud.tfstate', 'State blob of infra/cloud'),
-    'CP_BACKUP_CONTAINER': (BLOB_RE, 'clubpenguin-backups', 'Blob container for backups and releases'),
+    'CP_REGISTRY': (REGISTRY_RE, None, 'GHCR package prefix such as ghcr.io/owner/project'),
+    'CP_TERRAFORM_STATE': (None, '~/.clubpenguin-lab/state/cluster.tfstate', 'Private Terraform state on the Mac runner'),
+    'CP_BACKUP_LOCAL_DIR': (None, '~/.clubpenguin-lab/backups', 'Private backups and release manifests on the Mac runner'),
     'CP_NODE_NAME': (IP_OR_HOST_RE, 'penguin-pi', 'Expected Kubernetes node name'),
     'CP_PUFFLE_ENABLED': (re.compile(r'^(true|false)$'), 'false', 'Explicit puffle production capability'),
     'CP_PUFFLE_BROKER_REPLICAS': (re.compile(r'^[01]$'), '1', 'Retain the broker PVC while stopping a legacy rollback'),
@@ -62,17 +54,13 @@ CONFIG_SPEC = {
     'CP_RELEASE_PINS': (re.compile(r'^(?:(?:runtime|database|web|bots)=[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}(?:,(?:runtime|database|web|bots)=[A-Za-z0-9_][A-Za-z0-9_.-]{0,127})*)?$'), '', 'Explicit image tags retained across automatic releases'),
     'CP_KUBECONFIG': (None, '~/.kube/clubpenguin-pi.yaml', 'Dedicated kubeconfig for the Pi'),
     'CP_SSH_CONFIG': (None, '', 'Optional ssh_config used instead of ~/.ssh/config'),
-    'CP_AZURE_SUBSCRIPTION_ID': (UUID_RE, '', 'If set, the Azure login must be this subscription'),
 }
 
 # Which keys each phase needs. A missing key fails fast, before anything is built.
 PHASE_KEYS = {
     'agent': ['CP_PI_HOST', 'CP_PI_USER'],
-    'registry': ['CP_ACR_NAME'],
-    'state': ['CP_STATE_RESOURCE_GROUP', 'CP_STATE_STORAGE_ACCOUNT'],
-    'plan': ['CP_PUBLIC_HOSTNAME', 'CP_ACR_NAME', 'CP_STATE_RESOURCE_GROUP', 'CP_STATE_STORAGE_ACCOUNT',
-             'CP_PI_HOST', 'CP_PI_USER', 'CP_LAN_CIDR'],
-    'backup': ['CP_STATE_STORAGE_ACCOUNT'],
+    'registry': ['CP_REGISTRY'],
+    'plan': ['CP_PUBLIC_HOSTNAME', 'CP_REGISTRY', 'CP_PI_HOST', 'CP_PI_USER', 'CP_LAN_CIDR'],
 }
 
 
@@ -151,26 +139,32 @@ def load_config(phase=None, keys=(), environ=None, config_file=None):
     return result
 
 
-def backend_config(cfg, root_name):
-    """Backend settings for infra/<root_name> as a dict (written to a 0600 file)."""
-    key = cfg['CP_CLUSTER_STATE_KEY'] if root_name == 'cluster' else cfg['CP_CLOUD_STATE_KEY']
-    return {
-        'resource_group_name': cfg['CP_STATE_RESOURCE_GROUP'],
-        'storage_account_name': cfg['CP_STATE_STORAGE_ACCOUNT'],
-        'container_name': cfg['CP_STATE_CONTAINER'],
-        'key': key,
-        'use_azuread_auth': True,
-    }
+def state_path(cfg):
+    path = Path(cfg['CP_TERRAFORM_STATE']).expanduser()
+    if not path.is_absolute() or path.is_symlink() or not path.is_file():
+        fail('Install the migrated cluster state at an absolute CP_TERRAFORM_STATE path before deploying.')
+    for target in (path, path.parent):
+        info = target.stat()
+        if info.st_uid != os.getuid() or info.st_mode & 0o077:
+            fail(f'{target} must be owned and accessible only by the runner user.')
+    try:
+        state = json.loads(path.read_text())
+        if not state.get('lineage') or not state.get('resources'):
+            fail('The Terraform state is empty or has no lineage.')
+    except (OSError, ValueError, AttributeError):
+        fail('Could not read the migrated Terraform state.')
+    return path
 
 
-def render_hcl(values):
-    lines = []
-    for key, value in values.items():
-        if isinstance(value, bool):
-            lines.append(f'{key} = {str(value).lower()}')
-        else:
-            lines.append(f'{key} = {json.dumps(str(value))}')
-    return '\n'.join(lines) + '\n'
+def backup_root(cfg):
+    root = Path(cfg['CP_BACKUP_LOCAL_DIR']).expanduser()
+    if not root.is_absolute() or root.is_symlink():
+        fail('CP_BACKUP_LOCAL_DIR must be an absolute path to a private directory.')
+    root.mkdir(parents=True, mode=0o700, exist_ok=True)
+    check = root.stat()
+    if check.st_uid != os.getuid() or check.st_mode & 0o077:
+        fail(f'{root} must be owned and accessible only by the runner user.')
+    return root
 
 
 def write_private(path, text):
@@ -200,9 +194,8 @@ def write_json(path, data, private=False):
 class RunDir:
     """Private workspace for one pipeline run: plan, Terraform data and evidence.
 
-    The name is derived from the Azure DevOps build id and attempt so the plan job
-    and the apply job (separate jobs, same agent) find the same directory, while two
-    runs never share one.
+    The pipeline uses its run ID and attempt to share a directory between plan
+    and apply while keeping concurrent runs separate.
     """
 
     def __init__(self, base=None, run_id=None, create=True):
@@ -259,7 +252,7 @@ class RunDir:
 
 
 SECRET_PATTERNS = [
-    re.compile(r'eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_.-]+'),            # JWTs (cloudflared, OIDC, AAD)
+    re.compile(r'eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_.-]+'),            # JWTs (cloudflared, OIDC)
     re.compile(r'(?i)(password|passwd|token|secret|apikey|api_key)(["\']?\s*[:=]\s*["\']?)[^\s"\',;]{4,}'),
     re.compile(r'(?i)bearer\s+[A-Za-z0-9._~+/=-]{8,}'),
     re.compile(r'sk-[A-Za-z0-9]{16,}'),
@@ -294,18 +287,13 @@ def run(command, check=True, timeout=None, env=None, input_text=None, cwd=None, 
     return result
 
 
-def set_pipeline_variable(name, value, output=True):
-    """Publish a non-secret value to later pipeline steps/jobs (Azure DevOps logging command)."""
-    value = str(value)
-    if not re.fullmatch(r'[A-Za-z0-9_.:/=+@ -]{0,300}', value):
-        fail(f'Refusing to publish pipeline variable {name}: unexpected characters')
-    flag = ';isOutput=true' if output else ''
-    print(f'##vso[task.setvariable variable={name}{flag}]{value}', flush=True)
-
-
 def log_issue(kind, message):
-    """Show a warning or error in the Azure DevOps UI (and plainly elsewhere)."""
-    print(f'##vso[task.logissue type={kind}]{redact(message)}', flush=True)
+    cleaned = redact(message)
+    if os.environ.get('GITHUB_ACTIONS') == 'true':
+        cleaned = cleaned.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+        print(f'::{kind}::{cleaned}', flush=True)
+    else:
+        print(f'{kind.upper()}: {cleaned}', flush=True)
 
 
 def git(*args, check=True):

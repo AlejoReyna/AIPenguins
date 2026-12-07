@@ -2,7 +2,7 @@
 
 The whole lab runs on one Raspberry Pi 5 (8 GB, ARM64) with single-node K3s. An operator Mac
 on Apple silicon builds the ARM64 images, runs Terraform and Ansible, and doubles as the
-self-hosted CI runner. Azure stores only images, Terraform state and backups. Cloudflare
+self-hosted CI runner. GitHub hosts the container images. Cloudflare
 publishes the website through an outbound tunnel. The sample addresses in this repository
 (`192.168.0.10`, `club.example.com`) are placeholders; real values live in private files
 (see [operations](operations.md#configuration)).
@@ -12,33 +12,27 @@ flowchart LR
   subgraph Mac["Operator Mac / CI runner"]
     Tools["Terraform · Ansible · kubectl · Buildx"]
     Tunnel["tunnel.py: SSH tunnel<br/>127.0.0.1:16443"]
+    State["Private Terraform state"]
+    Backups["Private pg_dump and manifests"]
   end
-  subgraph Azure
-    ACR["Container Registry<br/>runtime · database · web · bots"]
-    State["Blob: Terraform state"]
-    Backups["Blob: pg_dump + manifests"]
-  end
+  GHCR["GitHub Container Registry<br/>runtime · database · web · bots"]
   subgraph Pi["Raspberry Pi 5 · K3s"]
     API["Kubernetes API :6443"]
     NS["namespaces clubpenguin<br/>and monitoring-lab"]
   end
   CF["Cloudflare Tunnel"]
-  Tools -->|publish ARM64 images| ACR
+  Tools -->|publish ARM64 images| GHCR
   Tools -->|plan / apply| State
   Tools --> Tunnel -->|SSH| API --> NS
-  ACR -->|read-only pull token| NS
+  GHCR -->|public images| NS
   Tools -->|backup.py| Backups
   NS -->|outbound only| CF
 ```
 
 | Terraform root | Manages | Applied by |
 |---|---|---|
-| `infra/cloud` | Backup container; registry scope map and the Pi's read-only pull token | An operator, with their own Azure permissions |
 | `infra/cluster` | Namespaces, PostgreSQL, Redis, game services, web, bots, puffle, tunnel connector, NetworkPolicies, `release-info`, Prometheus and Grafana (Helm) | `scripts/deploy.py`, locally or from CD |
 | `ansible/` | Read-only Pi preflight and a few operator files | An operator, or `deploy.py preflight` |
-
-Keeping `infra/cloud` out of the pipeline is deliberate: it writes to a registry and a storage
-account shared with other projects, so the release identity never holds those permissions.
 
 ## Workloads
 
@@ -130,11 +124,9 @@ Known gap: the web egress rule is designed to sit next to a namespace-wide
   read-only root filesystem; bots and the broker add the `RuntimeDefault` seccomp profile.
   PostgreSQL and Redis keep the defaults of their upstream images.
 - **Secrets.** Nothing secret is in Git. The tunnel token Secret is created by hand so it never
-  reaches the Terraform state. The registry pull token can only read the lab's repositories, and
-  the registry admin user stays disabled.
-- **CI.** Pull-request jobs carry no credentials. Deploy and backup jobs authenticate to Azure
-  through GitHub OIDC (no long-lived cloud secret), run only from `main` in branch-restricted
-  environments, and share one concurrency group so they never overlap.
+  reaches the Terraform state. GitHub publishes images with the job token, and the Pi pulls them anonymously.
+- **CI.** Pull requests run on GitHub-hosted workers. Deploy and backup jobs run from `main` in
+  branch-restricted environments and share one concurrency group.
 - **Limits.** Houdini and Dash are legacy upstream projects; the lab does not claim they are
   hardened for hostile traffic. One node means one point of failure, and there is no SLA.
 

@@ -102,7 +102,6 @@ resource "kubernetes_deployment_v1" "puffle" {
       spec {
         automount_service_account_token = false
         enable_service_links            = false
-        image_pull_secrets { name = kubernetes_secret_v1.registry[0].metadata[0].name }
         security_context {
           run_as_non_root        = true
           run_as_user            = 10001

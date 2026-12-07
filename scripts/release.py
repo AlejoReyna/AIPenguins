@@ -16,11 +16,11 @@ Subcommands: resolve, publish, manifest, tfvars, list, fetch. See --help.
 """
 import argparse
 import base64
+from contextlib import contextmanager, nullcontext
 import hashlib
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -33,7 +33,7 @@ from lablib import ROOT, TAG_RE, fail, git, run  # noqa: E402
 
 FINGERPRINT_VERSION = 'clubpenguin-release-v1'
 
-# Registry repository is always clubpenguin/<name>. `contexts` are the named build
+# Local images are clubpenguin/<name>. `contexts` are the named build
 # contexts consumed by the Dockerfile; `sources` are the pinned upstream inputs.
 COMPONENTS = {
     'runtime': {'prefix': 'rt', 'sources': ['houdini', 'dash'],
@@ -116,19 +116,20 @@ def parse_pins(values):
     return pins
 
 
-# --- registry access (az must already be signed in by the pipeline task) ---------
+# --- registry access -----------------------------------------------------------
 
-def registry_tag(acr, component, tag):
-    """Return the manifest digest of clubpenguin/<component>:<tag>, or None if absent."""
-    result = run(['az', 'acr', 'repository', 'show', '--name', acr, '--image',
-                  f'clubpenguin/{component}:{tag}', '--query', 'digest', '-o', 'tsv'],
-                 check=False, quiet=True)
-    if result.returncode == 0:
-        return result.stdout.strip()
-    message = (result.stderr + result.stdout).lower()
-    if any(marker in message for marker in ('not found', 'could not be found', 'resourcenotfound', 'does not exist')):
+def registry_tag(config_dir, prefix, component, tag):
+    """Return a GHCR manifest digest, or None only when the image does not exist."""
+    reference = f'{prefix}/{component}:{tag}'
+    result = run(['crane', 'digest', reference], env={'DOCKER_CONFIG': str(config_dir)},
+                 check=False, quiet=True, timeout=120)
+    digest = result.stdout.strip()
+    if result.returncode == 0 and re.fullmatch(r'sha256:[0-9a-f]{64}', digest):
+        return digest
+    message = result.stderr.strip()
+    if result.returncode and ('manifest unknown' in message.lower() or message.endswith(f'{reference}: not found')):
         return None
-    fail('Could not query the registry: ' + lablib.redact(result.stderr.strip()[-400:]))
+    fail('Could not query ' + reference + ': ' + lablib.redact(message[-400:]))
 
 
 def resolve(args):
@@ -142,20 +143,21 @@ def resolve(args):
     pins = parse_pins([x for x in cfg.get('CP_RELEASE_PINS', '').split(',') if x])
     pins.update(parse_pins(args.pin))
     release = {'schema': 1, 'commit': git('rev-parse', 'HEAD'), 'dirty': bool(dirty), 'components': {}}
-    for name in enabled_components(root):
-        entry = {'fingerprint': fingerprint(name, root, revisions, args.salt)}
-        if name in pins:
-            entry.update(tag=pins[name], source='pinned')
-        else:
-            entry.update(tag='%s-%s' % (COMPONENTS[name]['prefix'], entry['fingerprint'][:12]), source='computed')
-        if args.offline:
-            entry['registry_digest'] = None
-        else:
-            entry['registry_digest'] = registry_tag(cfg['CP_ACR_NAME'], name, entry['tag'])
-        entry['needs_build'] = entry['registry_digest'] is None
-        if entry['needs_build'] and entry['source'] == 'pinned' and not args.offline:
-            fail(f'Pinned tag clubpenguin/{name}:{entry["tag"]} does not exist in the registry')
-        release['components'][name] = entry
+    with (nullcontext() if args.offline else registry_config()) as config_dir:
+        for name in enabled_components(root):
+            entry = {'fingerprint': fingerprint(name, root, revisions, args.salt)}
+            if name in pins:
+                entry.update(tag=pins[name], source='pinned')
+            else:
+                entry.update(tag='%s-%s' % (COMPONENTS[name]['prefix'], entry['fingerprint'][:12]), source='computed')
+            if args.offline:
+                entry['registry_digest'] = None
+            else:
+                entry['registry_digest'] = registry_tag(config_dir, cfg['CP_REGISTRY'], name, entry['tag'])
+            entry['needs_build'] = entry['registry_digest'] is None
+            if entry['needs_build'] and entry['source'] == 'pinned' and not args.offline:
+                fail(f'Pinned tag clubpenguin/{name}:{entry["tag"]} does not exist in the registry')
+            release['components'][name] = entry
     write_output(release, args.out)
     for name, entry in release['components'].items():
         print('%-9s %-22s %-8s %s' % (name, entry['tag'], entry['source'],
@@ -225,11 +227,9 @@ def build(args):
     # image actually deployed, even when its Dockerfile has not changed.
     if to_pull:
         cfg = lablib.load_config('registry')
-        server, token = acr_credentials(cfg['CP_ACR_NAME'])
-        with tempfile.TemporaryDirectory(prefix='cp-release-pull-') as directory:
-            isolated_docker_config(directory, server, token)
+        with registry_config() as directory:
             for name in to_pull:
-                origin = f'{server}/clubpenguin/{name}@{comps[name]["registry_digest"]}'
+                origin = f'{cfg["CP_REGISTRY"]}/{name}@{comps[name]["registry_digest"]}'
                 print(f'Pulling reused {name} image', flush=True)
                 run_visible(['docker', '--config', directory, 'pull', '--platform', args.platform, origin], 1800)
                 run(['docker', '--config', directory, 'tag', origin, f'clubpenguin/{name}:{comps[name]["tag"]}'], quiet=True)
@@ -314,7 +314,7 @@ def docker_origin_config():
     return Path(os.environ.get('DOCKER_CONFIG') or (Path.home() / '.docker'))
 
 
-def isolated_docker_config(directory, server, token):
+def isolated_docker_config(directory, username, token):
     """Create a throwaway Docker config holding the push credential.
 
     The operator's own ~/.docker (and any registry login in it) is neither read for
@@ -334,8 +334,8 @@ def isolated_docker_config(directory, server, token):
     plugin_dirs = [str(origin / 'cli-plugins'), '/opt/homebrew/lib/docker/cli-plugins',
                    '/usr/local/lib/docker/cli-plugins', '/usr/libexec/docker/cli-plugins',
                    '/usr/lib/docker/cli-plugins']
-    auth = base64.b64encode(f'00000000-0000-0000-0000-000000000000:{token}'.encode()).decode()
-    config = {'auths': {server: {'auth': auth}} if server else {}, 'cliPluginsExtraDirs': plugin_dirs}
+    auth = base64.b64encode(f'{username}:{token}'.encode()).decode()
+    config = {'auths': {'ghcr.io': {'auth': auth}}, 'cliPluginsExtraDirs': plugin_dirs}
     if current:
         config['currentContext'] = current
     lablib.write_private(directory / 'config.json', json.dumps(config))
@@ -345,17 +345,21 @@ def isolated_docker_config(directory, server, token):
     return directory
 
 
-def acr_credentials(acr):
-    print('Obtaining registry credentials', flush=True)
-    result = run(['az', 'acr', 'login', '--name', acr, '--expose-token', '--output', 'json'], quiet=True, timeout=120)
-    data = json.loads(result.stdout)
-    return data['loginServer'], data['accessToken']
+@contextmanager
+def registry_config():
+    username = os.environ.get('CP_REGISTRY_PUSH_USER') or os.environ.get('GITHUB_ACTOR')
+    token = os.environ.get('CP_REGISTRY_PUSH_TOKEN')
+    if not username or not token:
+        fail('Set CP_REGISTRY_PUSH_USER and CP_REGISTRY_PUSH_TOKEN for GHCR access.')
+    with tempfile.TemporaryDirectory(prefix='cp-ghcr-') as directory:
+        isolated_docker_config(directory, username, token)
+        yield directory
 
 
-def run_visible(command, timeout):
+def run_visible(command, timeout, env=None):
     """Show non-secret image operation output without buffering its pipes."""
     try:
-        subprocess.run(command, check=True, timeout=timeout)
+        subprocess.run(command, check=True, timeout=timeout, env=env)
     except subprocess.TimeoutExpired:
         fail(f'Timed out after {timeout}s: {command[0]}')
     except subprocess.CalledProcessError as exc:
@@ -375,32 +379,27 @@ def publish(args):
             fail(f'Refusing to publish {name} with tag {entry["tag"]}')
     local = [f'clubpenguin/{n}:{e["tag"]}' for n, e in todo]
     require_arm64(local)
-    server, token = acr_credentials(cfg['CP_ACR_NAME'])
-    workdir = Path(tempfile.mkdtemp(prefix='cp-docker-'))
-    workdir.chmod(0o700)
-    try:
-        config_dir = isolated_docker_config(workdir, server, token)
-        env = {'DOCKER_CONFIG': str(config_dir)}
+    with registry_config() as config_dir:
         for name, entry in todo:
             source = f'clubpenguin/{name}:{entry["tag"]}'
-            target = f'{server}/{source}'
-            run(['docker', 'tag', source, target], env=env)
-            try:
+            target = f'{cfg["CP_REGISTRY"]}/{name}:{entry["tag"]}'
+            # Export one image at a time. Crane streams layers from the Mac
+            # and retries registry requests without Docker Desktop's push timeout.
+            with tempfile.TemporaryDirectory(prefix='cp-image-') as directory:
+                archive = Path(directory) / 'image.tar'
                 print(f'Pushing {source}', flush=True)
-                run_visible(['docker', '--config', str(config_dir), 'push', target], 3600)
-            finally:
-                run(['docker', 'rmi', target], env=env, check=False, quiet=True)  # removes only the extra tag
-            digest = registry_tag(cfg['CP_ACR_NAME'], name, entry['tag'])
+                run_visible(['docker', 'image', 'save', '--output', str(archive), source], 1800)
+                run_visible(['crane', 'push', str(archive), target], 7200,
+                            env={**os.environ, 'DOCKER_CONFIG': config_dir})
+            digest = registry_tag(config_dir, cfg['CP_REGISTRY'], name, entry['tag'])
             if not digest:
                 fail(f'{target} is not visible in the registry after pushing')
             entry.update(registry_digest=digest, needs_build=False, published=True, platform='linux/arm64')
             print(f'published {source} {digest}')
-    finally:
-        shutil.rmtree(workdir, ignore_errors=True)
     write_output(release, args.out or args.release)
 
 
-# --- manifest, terraform variables, blob history ---------------------------------
+# --- manifest, terraform variables, local history ---------------------------------
 
 def build_manifest(release, run_info):
     components = {}
@@ -423,6 +422,19 @@ def manifest(args):
                 'build_number': os.environ.get('BUILD_BUILDNUMBER', 'local'),
                 'branch': os.environ.get('BUILD_SOURCEBRANCH', git('rev-parse', '--abbrev-ref', 'HEAD'))}
     write_output(build_manifest(release, run_info), args.out)
+
+
+def verify_public(args):
+    cfg = lablib.load_config('registry')
+    data = json.loads(Path(args.manifest).read_text())
+    with tempfile.TemporaryDirectory(prefix='cp-ghcr-public-') as directory:
+        # An empty Docker config has no credentials or credential helper.
+        lablib.write_private(Path(directory) / 'config.json', '{"auths":{}}')
+        for name, entry in data['components'].items():
+            digest = registry_tag(directory, cfg['CP_REGISTRY'], name, entry['tag'])
+            if not digest or digest != entry.get('digest'):
+                fail(f'{name}:{entry["tag"]} does not resolve anonymously to the published digest.')
+            print(f'{cfg["CP_REGISTRY"]}/{name}:{entry["tag"]} is public.')
 
 
 def manifest_to_tfvars(data, public_hostname):
@@ -448,48 +460,54 @@ def tfvars(args):
     write_output(manifest_to_tfvars(data, None), args.out)
 
 
-def blob_args(cfg):
-    return ['--account-name', cfg['CP_STATE_STORAGE_ACCOUNT'], '--container-name', cfg['CP_BACKUP_CONTAINER'],
-            '--auth-mode', 'login']
-
-
-def upload_manifest(path, cfg):
-    """Store a manifest named by when it was *deployed*, so "previous" means previously live."""
-    data = json.loads(Path(path).read_text())
-    name = 'releases/%s-%s.json' % (data.get('recorded_utc') or data['created_utc'], data['commit'][:12])
-    run(['az', 'storage', 'blob', 'upload'] + blob_args(cfg) + ['--name', name, '--file', str(path), '--overwrite',
-        'false', '--only-show-errors', '-o', 'none'], quiet=True)
+def record_manifest(data, cfg):
+    name = 'releases/%s-%s.json' % (data['recorded_utc'], data['commit'][:12])
+    path = manifest_file(cfg, name)
+    path.parent.mkdir(mode=0o700, exist_ok=True)
+    with open(path, 'x', opener=_private_manifest_opener) as handle:
+        json.dump(data, handle, indent=2, sort_keys=True)
+        handle.write('\n')
     return name
 
 
+def _private_manifest_opener(path, flags):
+    return os.open(path, flags | getattr(os, 'O_NOFOLLOW', 0), 0o600)
+
+
+def manifest_file(cfg, name):
+    if not re.fullmatch(r'releases/\d{8}T\d{6}Z-[0-9a-f]{12}\.json', name):
+        fail('Invalid release manifest name')
+    return lablib.backup_root(cfg) / name
+
+
 def list_manifests(cfg):
-    result = run(['az', 'storage', 'blob', 'list'] + blob_args(cfg) + ['--prefix', 'releases/', '--query', '[].name',
-                 '-o', 'json'], quiet=True)
-    return sorted(json.loads(result.stdout))
+    root = lablib.backup_root(cfg)
+    return sorted(str(path.relative_to(root)) for path in (root / 'releases').glob('*.json')
+                  if re.fullmatch(r'\d{8}T\d{6}Z-[0-9a-f]{12}\.json', path.name))
 
 
 def fetch_manifest(cfg, name, destination):
-    if not re.fullmatch(r'releases/\d{8}T\d{6}Z-[0-9a-f]{12}\.json', name):
-        fail('Invalid release manifest name')
-    run(['az', 'storage', 'blob', 'download'] + blob_args(cfg) + ['--name', name, '--file', str(destination),
-        '--only-show-errors', '-o', 'none'], quiet=True)
-    return json.loads(Path(destination).read_text())
+    data = json.loads(manifest_file(cfg, name).read_text())
+    lablib.write_json(destination, data)
+    return data
 
 
 def list_cmd(args):
-    cfg = lablib.load_config('backup')
+    cfg = lablib.load_config()
     for name in list_manifests(cfg):
         print(name)
 
 
 def fetch_cmd(args):
-    cfg = lablib.load_config('backup')
+    cfg = lablib.load_config()
     names = list_manifests(cfg)
     if args.name == 'previous':
         if len(names) < 2:
             fail('There is no previous release manifest in the registry of releases')
         name = names[-2]
     elif args.name == 'latest':
+        if not names:
+            fail('No release manifest has been recorded on this runner.')
         name = names[-1]
     else:
         name = args.name
@@ -521,6 +539,9 @@ def main():
     p.add_argument('--release', required=True)
     p.add_argument('--out')
     p.set_defaults(func=manifest)
+    p = sub.add_parser('verify-public', help='verify published image digests without registry credentials')
+    p.add_argument('--manifest', required=True)
+    p.set_defaults(func=verify_public)
     p = sub.add_parser('tfvars', help='derive Terraform variables from a manifest')
     p.add_argument('--manifest', required=True)
     p.add_argument('--out')

@@ -69,7 +69,7 @@ resource "kubernetes_persistent_volume_claim_v1" "bots_budget" {
 
 # Dialog log only. Separate from bots-budget so a full disk or a bad mount
 # cannot fail the spend ledger closed. No prevent_destroy: removing this PVC
-# deletes the log. It is not part of the Azure backup.
+# deletes the log. It is not part of the operator backup.
 resource "kubernetes_persistent_volume_claim_v1" "bots_dialog" {
   count = var.bots_enabled ? 1 : 0
   metadata {
@@ -130,7 +130,6 @@ resource "kubernetes_deployment_v1" "bots" {
         automount_service_account_token  = false
         enable_service_links             = false
         termination_grace_period_seconds = 15
-        image_pull_secrets { name = kubernetes_secret_v1.registry[0].metadata[0].name }
         security_context {
           run_as_non_root = true
           run_as_user     = 10001
@@ -143,7 +142,7 @@ resource "kubernetes_deployment_v1" "bots" {
         }
         container {
           name  = "bots"
-          image = "${local.registry}/clubpenguin/bots:${var.bots_image_tag}"
+          image = "${local.registry}/bots:${var.bots_image_tag}"
           port {
             name           = "metrics"
             container_port = 9102

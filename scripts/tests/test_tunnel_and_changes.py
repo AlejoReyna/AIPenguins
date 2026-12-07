@@ -83,7 +83,7 @@ class ChangeClassificationTests(unittest.TestCase):
         self.assertFalse(self.runs('docs/ci-cd/x.md', 'README.md', 'infra/cluster/web.tf', 'monitoring/grafana.yaml'))
 
     def test_anything_shared_or_unknown_runs_them(self):
-        for path in ('scripts/test-containers.py', 'sources.json', 'azure-pipelines.yml', 'containers/web/index.html',
+        for path in ('scripts/test-containers.py', 'sources.json', 'containers/web/index.html',
                      'containers/runtime/socket_proxy.py', 'tests/test_x.py', 'new-top-level-file.bin', 'containers/web/NOTES.md'):
             self.assertTrue(self.runs(path), path)
 

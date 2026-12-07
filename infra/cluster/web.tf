@@ -105,10 +105,9 @@ resource "kubernetes_deployment_v1" "web" {
       metadata { labels = merge(local.game_labels, { app = "web" }) }
       spec {
         automount_service_account_token = false
-        image_pull_secrets { name = kubernetes_secret_v1.registry[0].metadata[0].name }
         container {
           name  = "web"
-          image = "${local.registry}/clubpenguin/web:${coalesce(var.web_image_tag, var.image_tag)}"
+          image = "${local.registry}/web:${coalesce(var.web_image_tag, var.image_tag)}"
           port { container_port = 8080 }
           resources {
             requests = { cpu = "25m", memory = "32Mi" }

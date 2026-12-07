@@ -128,11 +128,11 @@ class FingerprintTests(unittest.TestCase):
 
 class PinAndTfvarsTests(unittest.TestCase):
     def test_registry_missing_tag_is_buildable_but_auth_failure_is_not(self):
-        with patch.object(release, 'run', return_value=subprocess.CompletedProcess([], 1, '', 'the specified tag does not exist')):
-            self.assertIsNone(release.registry_tag('registry', 'runtime', 'new-tag'))
+        with patch.object(release, 'run', return_value=subprocess.CompletedProcess([], 1, '', 'MANIFEST_UNKNOWN: manifest unknown')):
+            self.assertIsNone(release.registry_tag('/tmp/registry', 'ghcr.io/example/lab', 'runtime', 'new-tag'))
         with patch.object(release, 'run', return_value=subprocess.CompletedProcess([], 1, '', 'authentication failed')):
             with self.assertRaises(SystemExit):
-                release.registry_tag('registry', 'runtime', 'new-tag')
+                release.registry_tag('/tmp/registry', 'ghcr.io/example/lab', 'runtime', 'new-tag')
 
     def test_pins_accept_component_equals_tag_only(self):
         self.assertEqual(release.parse_pins(['database=lab-002']), {'database': 'lab-002'})
@@ -164,10 +164,10 @@ class PinAndTfvarsTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             release.manifest_to_tfvars(manifest, 'h')
 
-    def test_blob_names_are_validated_before_download(self):
+    def test_manifest_names_are_validated_before_read(self):
         for bad in ('../x.json', 'releases/x.json', 'postgres/20261103T000000Z.dump'):
             with self.assertRaises(SystemExit):
-                release.fetch_manifest({'CP_STATE_STORAGE_ACCOUNT': 'a', 'CP_BACKUP_CONTAINER': 'c'}, bad, '/tmp/never')
+                release.fetch_manifest({}, bad, '/tmp/never')
 
 
 class SourcesToFetchTests(unittest.TestCase):
@@ -277,23 +277,22 @@ class BuildReuseTests(unittest.TestCase):
             return image in cached_refs
 
         with patch.object(release, 'local_image_matches', side_effect=fake_matches), \
-                patch.object(release.lablib, 'load_config', return_value={'CP_ACR_NAME': 'acrtest'}) as mock_cfg, \
-                patch.object(release, 'acr_credentials', return_value=('acrtest.azurecr.io', 'tok')) as mock_acr, \
-                patch.object(release, 'isolated_docker_config') as mock_iso, \
+                patch.object(release.lablib, 'load_config', return_value={'CP_REGISTRY': 'ghcr.io/example/lab'}) as mock_cfg, \
+                patch.object(release, 'registry_config') as mock_registry, \
                 patch.object(release, 'run', side_effect=fake_run), \
                 patch.object(release, 'run_visible', side_effect=fake_visible), \
                 patch.object(release, 'require_arm64'), \
                 patch.object(release, 'local_platform', return_value='linux/arm64'):
             release.build(args)
-        return run_calls, visible_calls, mock_cfg, mock_acr, mock_iso
+        return run_calls, visible_calls, mock_cfg, mock_registry
 
     def test_bots_only_build_uses_local_runtime_db_and_ephemeral_stub_web(self):
         args = self.write_release(web_source='computed')
         cached = {'clubpenguin/runtime:rt-111111111111', 'clubpenguin/database:lab-002'}
-        run_calls, visible_calls, mock_cfg, mock_acr, _ = self.run_build_with(args, cached)
+        run_calls, visible_calls, mock_cfg, mock_registry = self.run_build_with(args, cached)
 
         mock_cfg.assert_not_called()
-        mock_acr.assert_not_called()
+        mock_registry.assert_not_called()
         self.assertFalse(any(len(c) > 2 and c[2] == 'pull' for c in visible_calls))
 
         fetch_cmd = next(c for c in run_calls if any(p.endswith('fetch-sources.py') for p in c))
@@ -326,7 +325,7 @@ class BuildReuseTests(unittest.TestCase):
             return subprocess.CompletedProcess(cmd, 0, stdout='ok\n', stderr='')
 
         with patch.object(release, 'local_image_matches', side_effect=lambda img, *_a: img in cached), \
-                patch.object(release, 'acr_credentials') as mock_acr, \
+                patch.object(release, 'registry_config') as mock_registry, \
                 patch.object(release, 'run', side_effect=fake_run), \
                 patch.object(release, 'run_visible'), \
                 patch.object(release, 'require_arm64'), \
@@ -334,7 +333,7 @@ class BuildReuseTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 release.build(args)
 
-        mock_acr.assert_not_called()
+        mock_registry.assert_not_called()
         self.assertIn(['docker', 'rmi', 'clubpenguin/web:web-333333333333-test-stub'], run_calls)
 
     def test_cached_reused_web_skips_stub_and_pull(self):
@@ -344,9 +343,9 @@ class BuildReuseTests(unittest.TestCase):
             'clubpenguin/database:lab-002',
             'clubpenguin/web:web-333333333333',
         }
-        run_calls, visible_calls, _, mock_acr, _ = self.run_build_with(args, cached)
+        run_calls, visible_calls, _, mock_registry = self.run_build_with(args, cached)
 
-        mock_acr.assert_not_called()
+        mock_registry.assert_not_called()
         build_cmds = [c for c in visible_calls if any(p.endswith('build-images.py') for p in c)]
         self.assertEqual(len(build_cmds), 1)
         self.assertNotIn('--web-media', build_cmds[0])
@@ -358,12 +357,11 @@ class BuildReuseTests(unittest.TestCase):
     def test_pinned_reused_web_absent_locally_is_pulled_from_registry(self):
         args = self.write_release(web_source='pinned')
         cached = {'clubpenguin/runtime:rt-111111111111', 'clubpenguin/database:lab-002'}
-        run_calls, visible_calls, _, mock_acr, mock_iso = self.run_build_with(args, cached)
+        run_calls, visible_calls, _, mock_registry = self.run_build_with(args, cached)
 
-        mock_acr.assert_called_once_with('acrtest')
-        mock_iso.assert_called_once()
+        mock_registry.assert_called_once_with()
         pull_cmd = next(c for c in visible_calls if 'pull' in c)
-        self.assertIn(f'acrtest.azurecr.io/clubpenguin/web@sha256:{"3" * 64}', pull_cmd)
+        self.assertIn(f'ghcr.io/example/lab/web@sha256:{"3" * 64}', pull_cmd)
         self.assertIn('linux/arm64', pull_cmd)
         build_cmds = [c for c in visible_calls if any(p.endswith('build-images.py') for p in c)]
         self.assertEqual(len(build_cmds), 1)
@@ -375,11 +373,11 @@ class BuildReuseTests(unittest.TestCase):
     def test_missing_reused_runtime_is_pulled_and_tagged(self):
         args = self.write_release(web_source='computed')
         cached = {'clubpenguin/database:lab-002', 'clubpenguin/web:web-333333333333'}
-        run_calls, visible_calls, _, mock_acr, _ = self.run_build_with(args, cached)
+        run_calls, visible_calls, _, mock_registry = self.run_build_with(args, cached)
 
-        mock_acr.assert_called_once_with('acrtest')
+        mock_registry.assert_called_once_with()
         pull_cmd = next(c for c in visible_calls if 'pull' in c)
-        origin = f'acrtest.azurecr.io/clubpenguin/runtime@sha256:{"1" * 64}'
+        origin = f'ghcr.io/example/lab/runtime@sha256:{"1" * 64}'
         self.assertIn(origin, pull_cmd)
         tag_cmd = next(c for c in run_calls if 'tag' in c and origin in c)
         self.assertEqual(tag_cmd[-1], 'clubpenguin/runtime:rt-111111111111')
