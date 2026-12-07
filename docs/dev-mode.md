@@ -125,6 +125,14 @@ docker exec -i glaciar-dev-postgres psql -U houdini -d houdini < scripts/party-g
 Variables útiles: `LAB_PARTY_PLAYERS` (lista de IDs permitidos, vacío = cualquier humano),
 `LAB_PARTY_BUS_PATH` (ruta del JSON compartido).
 
+El enganche del chat se instala al arrancar el mundo (no depende de que la imagen traiga
+`lab_party_houdini_patch.py`), así que funciona también con `runtime:lab-mobile` si se usa
+el código montado (`--dev-code`, por defecto). `glaciar-dev.py up` recrea el contenedor del
+mundo si le faltan `LAB_PARTY_ENABLED` o el volumen del bus. Si la escena no arranca, el
+invocador recibe un aviso: bots que no responden en 20 s o invitadas `fiesta*` que faltan
+(por ejemplo, con `bots --cast`, que no las incluye). Una escena que quedó a medias por un
+reinicio ya no bloquea la siguiente.
+
 ## Panel Diálogos
 
 `glaciar-dev.py up` crea el sidecar `webdialog` y el volumen `glaciar-dev-bots-dialog`.
