@@ -160,7 +160,8 @@ resource "kubernetes_deployment_v1" "bots" {
               var.bots_daily_spend_cap_usd == null ? {} : { BOTS_DAILY_SPEND_CAP_USD = tostring(var.bots_daily_spend_cap_usd) },
               var.bots_monthly_spend_cap_usd == null ? {} : { BOTS_MONTHLY_SPEND_CAP_USD = tostring(var.bots_monthly_spend_cap_usd) },
               var.bots_max_concurrent == null ? {} : { BOTS_MAX_CONCURRENT = tostring(var.bots_max_concurrent) },
-              var.bots_blocklist_config_map == null ? {} : { BOTS_BLOCKLIST_FILE = "/etc/bots-filter/blocklist.txt" }
+              var.bots_blocklist_config_map == null ? {} : { BOTS_BLOCKLIST_FILE = "/etc/bots-filter/blocklist.txt" },
+              local.party_env
             )
             content {
               name  = env.key
@@ -242,6 +243,13 @@ resource "kubernetes_deployment_v1" "bots" {
               read_only  = true
             }
           }
+          dynamic "volume_mount" {
+            for_each = var.party_enabled ? [1] : []
+            content {
+              name       = "party-bus"
+              mount_path = local.party_mount_path
+            }
+          }
           readiness_probe {
             http_get {
               path = "/readyz"
@@ -289,6 +297,13 @@ resource "kubernetes_deployment_v1" "bots" {
           content {
             name = "filter"
             config_map { name = var.bots_blocklist_config_map }
+          }
+        }
+        dynamic "volume" {
+          for_each = var.party_enabled ? [1] : []
+          content {
+            name = "party-bus"
+            persistent_volume_claim { claim_name = kubernetes_persistent_volume_claim_v1.party_bus[0].metadata[0].name }
           }
         }
       }
