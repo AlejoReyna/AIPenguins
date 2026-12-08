@@ -1379,7 +1379,12 @@
   // El puffleEstado viene del servidor (cookie HttpOnly, mismo origen; nada de :1455).
   // Spotify se conecta en una ventana emergente que, si sale bien, pasa a ser el
   // reproductor web; el resultado llega aquí por un evento de storage del mismo origen.
+  // Interruptor del demo: el puffle y Spotify aún no están terminados, así que se ocultan de la barra
+  // y no se consulta /puffle/. Para volver a mostrarlos, pon true (o abre la página con ?puffle=1).
+  const PUFFLE_SPOTIFY_VISIBLE = false;
+  const puffleSpotifyActivo = PUFFLE_SPOTIFY_VISIBLE || pagina.searchParams.get('puffle') === '1';
   const botonPuffle = document.getElementById('puffle');
+  if (!puffleSpotifyActivo) { botonPuffle.hidden = true; enlaceSpotify.hidden = true; }
   const globo = document.getElementById('globo');
   const g = id => document.getElementById('globo-' + id);
   const puntoAviso = document.getElementById('punto-aviso');
@@ -1620,6 +1625,7 @@
     reloj = setTimeout(refrescar, atento ? 2000 : 6000);
   }
 
+  if (puffleSpotifyActivo) {
   window.addEventListener('storage', e => {
     if (e.key !== 'puffle-spotify' || !e.newValue) return;
     let m = '';
@@ -1641,6 +1647,7 @@
   new ResizeObserver(colocar).observe(barra);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refrescar(); });
   refrescar();
+  }
 
 
   // ---- Panel de infraestructura: datos de /infra/summary.json (mismo origen, resumen agregado) ----
