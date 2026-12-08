@@ -84,6 +84,27 @@ def tunnel(ws, action):
 
 # --- preflight -----------------------------------------------------------------
 
+# The web image is ~4 GiB compressed and ~3.7 GiB unpacked; every other image is small.
+ROLLOUT_FREE_GIB = 16
+ROLLOUT_FREE_GIB_WEB_UNCHANGED = 8
+
+
+def rollout_free_gib(cfg, manifest_path):
+    """Free space a rollout needs: the full margin only when the web image will be pulled."""
+    if not manifest_path:
+        return ROLLOUT_FREE_GIB
+    want = json.loads(Path(manifest_path).read_text())['components']['web']
+    pods = json.loads(kubectl(cfg, '-n', NAMESPACE, 'get', 'pods', '-l', 'app=web', '-o', 'json').stdout)['items']
+    live = [p for p in pods if not p['metadata'].get('deletionTimestamp')]
+    node_aliases = _node_image_aliases(cfg) if live else {}
+    unchanged = bool(live) and all(
+        _image_matches_digest(pod, status, want, node_aliases)
+        for pod in live for status in pod['status'].get('containerStatuses', []) if status['name'] == 'web')
+    need = ROLLOUT_FREE_GIB_WEB_UNCHANGED if unchanged else ROLLOUT_FREE_GIB
+    print(f'Web image {"unchanged" if unchanged else "changes or is unknown"}: rollout needs {need} GiB free.')
+    return need
+
+
 def cmd_preflight(args):
     cfg = lablib.load_config('plan')
     ws = workspace()
@@ -104,7 +125,7 @@ def cmd_preflight(args):
         command += ['-e', f'ansible_ssh_common_args=-F {cfg["CP_SSH_CONFIG"]}']
     if args.rollout:
         # Image-only rollout overlaps the old and new images. It does not provision volumes.
-        command += ['-e', f'minimum_free_bytes={16 * 1024**3}']
+        command += ['-e', f'minimum_free_bytes={rollout_free_gib(cfg, args.manifest) * 1024**3}']
     result = run(command, timeout=300, quiet=True, cwd=ROOT / 'ansible',
                  env={'ANSIBLE_STDOUT_CALLBACK': 'default', 'ANSIBLE_NOCOLOR': '1'})
     recap = [line for line in result.stdout.splitlines() if 'ok=' in line]
@@ -644,6 +665,7 @@ def main():
     sub = parser.add_subparsers(dest='command', required=True)
     p = sub.add_parser('preflight')
     p.add_argument('--rollout', action='store_true', help='check capacity for a gated image rollout')
+    p.add_argument('--manifest', help='release manifest; lowers the free-space margin when the web image is unchanged')
     p.set_defaults(func=cmd_preflight)
     p = sub.add_parser('adopt', help='import the manually created tunnel connector into the state (dry run by default)')
     p.add_argument('--execute', action='store_true')
