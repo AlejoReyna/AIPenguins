@@ -51,9 +51,10 @@ def main():
         (args.output / 'engine.swf').write_bytes(b'test-only placeholder')
         (args.output / 'login.swf').write_bytes(b'test-only placeholder')
         (args.output / 'create.swf').write_bytes(b'test-only placeholder')
+        (args.output / 'shell.swf').write_bytes(b'test-only placeholder')
     else:
         client = args.client_dir or (ROOT / 'vendor/vanilla-media/media/play/v2/client')
-        for name in ('engine.swf', 'login.swf', 'create.swf'):
+        for name in ('engine.swf', 'login.swf', 'shell.swf', 'create.swf'):
             target = args.output / name
             if target.exists():
                 raise SystemExit(f'{name} already exists; refusing to overwrite')
@@ -77,7 +78,16 @@ def main():
                 '--login', str(client / 'login.swf'),
                 '--output', str(args.output / 'login.swf'),
             ], check=True, cwd=ROOT)
-        copied = ('login.swf', 'create.swf') if args.client_dir is not None else ('create.swf',)
+            # On the 2017 client shell.swf defines the login classes first, so its ViewManager is the
+            # one that runs: patch it the same way.
+            subprocess.run([
+                sys.executable,
+                str(ROOT / 'experiments/puffle_sim/client/build_login.py'),
+                '--ffdec', str(jar),
+                '--login', str(client / 'shell.swf'),
+                '--output', str(args.output / 'shell.swf'),
+            ], check=True, cwd=ROOT)
+        copied = ('login.swf', 'shell.swf', 'create.swf') if args.client_dir is not None else ('create.swf',)
         for name in copied:
             target = args.output / name
             target.write_bytes((client / name).read_bytes())
@@ -90,7 +100,7 @@ def main():
             entry.external_attr = 0o100644 << 16
             archive.writestr(entry, path.read_bytes(), compress_type=zipfile.ZIP_DEFLATED)
     metadata = {name: hashlib.sha256((args.output / name).read_bytes()).hexdigest()
-                for name in ('engine.swf', 'login.swf', 'create.swf', 'companion.zip')}
+                for name in ('engine.swf', 'login.swf', 'shell.swf', 'create.swf', 'companion.zip')}
     (args.output / 'build.json').write_text(json.dumps(metadata, sort_keys=True) + '\n')
     print('Puffle client prepared; companion contains code/assets only.')
 

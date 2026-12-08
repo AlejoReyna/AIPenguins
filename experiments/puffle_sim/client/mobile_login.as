@@ -33,6 +33,7 @@
       }
       var watcher = this._mc.createEmptyMovieClip("__glaciarLogin",this._mc.getNextHighestDepth());
       watcher.last = "";
+      watcher.ticks = 0;
       watcher.onEnterFrame = function()
       {
          var state = owner.glaciarLoginState();
@@ -40,6 +41,15 @@
          {
             this.last = state;
             fscommand("glaciarLogin",state);
+         }
+         // The page's own form covers the "new player" view; ask it a few times a second for what to do.
+         if(state.indexOf("newplayer") == 0 && state.indexOf(",") == -1 && flash.external.ExternalInterface.available)
+         {
+            this.ticks = this.ticks + 1;
+            if(this.ticks % 6 == 0)
+            {
+               owner.glaciarHtmlLogin();
+            }
          }
       };
       watcher.onUnload = function()
@@ -114,4 +124,63 @@
       clip.localToGlobal(from);
       clip.localToGlobal(to);
       return Math.round(from.x) + "," + Math.round(from.y) + "," + Math.round(to.x) + "," + Math.round(to.y);
+   }
+   // HTML login (containers/web/index.html): while the "new player" form shows, the page covers it with
+   // its own form and keeps at most one pending action, which ExternalInterface.call("glaciarTakeLogin")
+   // hands over once: "" (nothing), "back", or "login\n<remember 0|1>\n<remember password 0|1>\n<name>\n
+   // <password>". The name and password go into this form's own fields and its own button sends them,
+   // so the login, its errors and the saved penguins work exactly as if they had been typed here.
+   function glaciarHtmlLogin()
+   {
+      var form = Object(this.getView(com.clubpenguin.login.views.NewPlayer));
+      var action = String(flash.external.ExternalInterface.call("glaciarTakeLogin"));
+      if(form == undefined || action == "" || action == "null" || action == "undefined")
+      {
+         return undefined;
+      }
+      if(action == "back")
+      {
+         if(form._backBtn._visible && form._backBtn.onRelease != undefined)
+         {
+            form._backBtn.onRelease();
+         }
+         return undefined;
+      }
+      var parts = action.split("\n");
+      if(parts.length < 5 || parts[0] != "login")
+      {
+         return undefined;
+      }
+      var rememberPassword = parts[2] == "1";
+      form._usernameInputField.text = parts[3];
+      form._passwordInputField.text = parts.slice(4).join("\n");
+      this.glaciarCheck(form._usernameCheckClip,parts[1] == "1" || rememberPassword);
+      this.glaciarCheck(form._passwordCheckClip,rememberPassword);
+      if(form._loginBtn.onRelease != undefined)
+      {
+         form._loginBtn.onRelease();
+      }
+   }
+   function glaciarCheck(box, on)
+   {
+      if(box == undefined)
+      {
+         return undefined;
+      }
+      box.gotoAndStop(!on ? 1 : box._totalframes);
+      box.active = on;
+   }
+   // The form's own rules link, seen behind the shell's error window: AI Penguins, not Club Penguin.
+   function glaciarBrandNewPlayer(view)
+   {
+      var rules = Object(view).rules_txt;
+      if(rules != undefined)
+      {
+         rules.text = this._languageAbbreviation == "en" ? "AI Penguins Rules" : "Reglas de AI Penguins";
+      }
+   }
+   // "Create a free account" opens the site's signup page when the page offers one.
+   function glaciarCreateAccount()
+   {
+      return flash.external.ExternalInterface.available && String(flash.external.ExternalInterface.call("glaciarCreateAccount")) == "true";
    }

@@ -112,6 +112,7 @@ def main():
                                        check=True, cwd=root)
                         shutil.copy2(Path(client_dir) / 'engine.swf', engine)
                         shutil.copy2(Path(client_dir) / 'login.swf', engine.with_name('login.swf'))
+                        shutil.copy2(Path(client_dir) / 'shell.swf', engine.with_name('shell.swf'))
                     else:
                         subprocess.run([sys.executable, str(root / 'scripts/build-puffle-client.py'),
                                         '--output', client_dir,

@@ -19,6 +19,10 @@ LOGIN_SHA256 = '297f751d2db35ebb5d88050c37eab2e1868ddc1b7cc9633240c099719b676349
 # The 2017 client (vanilla-media, booted through club_penguin.swf) ships its own login.swf. It has
 # no start banner of its own (the site showed it), so the banner patch does not apply there.
 LOGIN_2017_SHA256 = '61bdb6b814fb4a9fca4d57fe3820c32554334157cea7bfa55e9e34358de22f7d'
+# The 2017 shell.swf (loaded at boot, before login.swf) defines every com.clubpenguin.login.views class
+# itself, and AS2 keeps the first definition: on the live client it is the shell's ViewManager that runs,
+# so the phone patch must go there too. Same class, same fragments.
+SHELL_2017_SHA256 = '6b613c1b88eaa47956199a0c702dd965c6af168cdc229aca24d3fdbd997b1079'
 CLASS_PATH = 'scripts/__Packages/com/clubpenguin/login/views/ViewManager.as'
 CLASS_NAME = '/__Packages/com/clubpenguin/login/views/ViewManager'
 
@@ -40,7 +44,8 @@ PATCHES = [
      '      var glaciarBack = !glaciarPhone || com.clubpenguin.login.LocalData.getSavedPlayers().length > 0;\n'
      '      Object(_loc2_).back_btn._visible = glaciarBack;\n'
      '      Object(_loc2_).back_txt._visible = glaciarBack;\n'
-     '      Object(_loc2_).note_mc._visible = !glaciarPhone;'),
+     '      Object(_loc2_).note_mc._visible = !glaciarPhone;\n'
+     '      this.glaciarBrandNewPlayer(_loc2_);'),
     ('      _loc2_.setup(obj);\n      _loc2_.show();',
      '      _loc2_.setup(obj);\n      _loc2_.show();\n'
      '      Object(_loc2_).note_mc._visible = !this.glaciarSkipStart();'),
@@ -51,9 +56,17 @@ START_BANNER_PATCH = (
     '      else\n      {\n         this.showView(this._startScreen);',
     '      else if(this.glaciarSkipStart())\n      {\n         this.glaciarFirstView();\n      }\n'
     '      else\n      {\n         this.showView(this._startScreen);')
+# 2017 client: "Create a free account" goes to the site's own signup page (register.html) instead of
+# create.swf, when the page says so.
+CREATE_ACCOUNT_PATCH = (
+    '   function gotoCreatePenguin()\n   {\n',
+    '   function gotoCreatePenguin()\n   {\n      if(this.glaciarCreateAccount())\n      {\n'
+    '         return undefined;\n      }\n')
+PATCHES_2017 = PATCHES + [CREATE_ACCOUNT_PATCH]
 PATCHES_BY_SOURCE = {
     LOGIN_SHA256: PATCHES[:1] + [START_BANNER_PATCH] + PATCHES[1:],
-    LOGIN_2017_SHA256: PATCHES,
+    LOGIN_2017_SHA256: PATCHES_2017,
+    SHELL_2017_SHA256: PATCHES_2017,
 }
 
 
@@ -69,7 +82,8 @@ def patch_source(source, methods, patches=PATCHES_BY_SOURCE[LOGIN_SHA256]):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--ffdec', required=True, type=Path, help='path to FFDec 26.4.0 ffdec.jar')
-    parser.add_argument('--login', required=True, type=Path, help='original login.swf')
+    parser.add_argument('--login', required=True, type=Path,
+                        help='original login.swf, or the 2017 shell.swf (it carries the same ViewManager)')
     parser.add_argument('--output', required=True, type=Path, help='new SWF path; must not exist')
     args = parser.parse_args()
     patches = PATCHES_BY_SOURCE.get(sha256(args.login))

@@ -5,7 +5,10 @@ import subprocess
 
 import lablib
 
-REPO = 'AlejoReyna/ClubPenguinFork'
+REPO = 'AlejoReyna/AIPenguins'
+# GHCR packages keep the name they were created with when the repository is renamed, so the
+# prefix is fixed here instead of being derived from REPO (that would point CD at empty packages).
+REGISTRY = 'ghcr.io/alejoreyna/clubpenguinfork'
 
 
 def run(command, data=None):
@@ -28,7 +31,7 @@ def main():
         if not any(x['name'] == 'main' for x in policies['branch_policies']):
             run(['gh', 'api', '-X', 'POST', endpoint + '/deployment-branch-policies', '-f', 'name=main', '-f', 'type=branch'])
     values = {'CP_AUTO_DEPLOY_ENABLED': 'false', 'CP_BACKUP_ENABLED': 'false',
-              'CP_NODE_NAME': cfg['CP_NODE_NAME'], 'CP_REGISTRY': 'ghcr.io/' + REPO.lower()}
+              'CP_NODE_NAME': cfg['CP_NODE_NAME'], 'CP_REGISTRY': REGISTRY}
     # Preserve the live provider mode rather than changing it while enabling CI.
     live = run(['kubectl', '--kubeconfig', cfg['CP_KUBECONFIG'], '--context', 'default', '-n', 'clubpenguin',
                 'get', 'deployment', 'bots', '-o', 'json'])

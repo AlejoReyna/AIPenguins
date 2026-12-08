@@ -16,7 +16,7 @@ import re
 import time
 import zlib
 
-from . import actions, as2, cues, metrics, spend, text
+from . import actions, as2, cues, metrics, orders, spend, text
 from .brain import Brain, asks_about_ai
 from .provider import SimulatedProvider
 from .recall import wants_forget
@@ -241,6 +241,9 @@ class Director:
         named = self._named_all(message)
         if named:
             return [s for s in named if s in candidates][:limit]
+        server = self._server_for_order(room, sender, message, candidates)
+        if server is not None:
+            return [server]
         folded = text.fold(message)
         group = addresses_group(message)
         probability = self.settings.other_chance
@@ -290,6 +293,25 @@ class Director:
         if not sincere and limit > 1 and chime > 0 and len(pool) > 1 and answers(pool[1], chime):
             voices.append(pool[1])  # a second penguin chimes in, as in any busy room
         return voices
+
+    def _server_for_order(self, room, sender, message, candidates):
+        """Who takes an unnamed order here: the waiter first, then whoever is nearest.
+
+        An order is never left to chance. A penguin already talking with this player
+        keeps the turn only if it serves too; an AFK server is woken by the order.
+        """
+        if not orders.places_order(message):
+            return None
+        servers = [s for s in candidates if orders.takes_orders(s.bot)]
+        if not servers:
+            return None
+        last = self.continuity.get((room, sender))
+        if last and self.clock() - last[1] < self.settings.continuity_ttl:
+            previous = next((s for s in servers if s.index == last[0]), None)
+            if previous is not None:
+                return previous
+        rank = self._rank(room, sender, message)
+        return min(servers, key=lambda s: (self._afk(s), not orders.is_waiter(s.bot), rank(s)))
 
     # ---------------------------------------------------------- attention
     def _afk(self, session):

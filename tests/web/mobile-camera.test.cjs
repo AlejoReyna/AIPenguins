@@ -19,11 +19,11 @@ const onScreen = (x, pan) =>
   geometry.gameWidth / 2 + (x / 760 - .5) * geometry.renderWidth - pan * (geometry.gameWidth - geometry.viewWidth);
 
 function fixture() {
-  let active = true, reduced = false, clock = 1000, serial = 0;
+  let active = true, reduced = false, serial = 0;
   const frames = new Map(), rendered = [];
   const camera = new Camera({
     geometry: () => geometry, render: pan => rendered.push(pan),
-    active: () => active, reducedMotion: () => reduced, now: () => clock,
+    active: () => active, reducedMotion: () => reduced,
     requestFrame: callback => { frames.set(++serial, callback); return serial; },
     cancelFrame: id => frames.delete(id),
   });
@@ -32,10 +32,9 @@ function fixture() {
     setActive: value => { active = value; },
     setReduced: value => { reduced = value; },
     // One engine frame later (30 fps), the engine reports where the avatar is.
-    report: (x, y = 300, reset = 0) => { clock += 33; return camera.handleMessage('glaciarCamera', `${x},${y},${reset}`); },
-    wait: ms => { clock += ms; },
+    report: (x, y = 300, reset = 0) => camera.handleMessage('glaciarCamera', `${x},${y},${reset}`),
     settle: () => {
-      for (let i = 0, t = clock; i < 200 && frames.size; i++) {
+      for (let i = 0, t = 1000; i < 200 && frames.size; i++) {
         const pending = [...frames.values()];
         frames.clear();
         t += 16;
@@ -72,45 +71,10 @@ test('locks onto the penguin while it walks: no lag and no animation frames', ()
   assert.equal(f.frames.size, 0);
 });
 
-test('looking aside pauses following until the next walk, which glides back and locks again', () => {
+test('a new room cuts to the penguin', () => {
   const f = fixture();
   f.report(380, 300, 1);
-  f.report(384);
-  f.camera.panManually(.1);
-  assert.equal(f.camera.following, false);
-  f.report(388);
-  f.report(392);
-  assert.equal(f.camera.pan, .1, 'the rest of the same walk does not steal the view');
-  assert.equal(f.frames.size, 0);
-  f.wait(1000);
-  f.report(396);
-  assert.equal(f.camera.following, true);
-  assert.equal(f.frames.size, 1, 'glides instead of jumping');
-  f.settle();
-  assert.equal(f.camera.attached, true);
-  assert.equal(f.camera.pan, target(396));
-  f.report(400);
-  assert.equal(f.camera.pan, target(400));
-  assert.equal(f.frames.size, 0);
-});
-
-test('the back-to-my-penguin button glides back right away', () => {
-  const f = fixture();
-  f.report(380, 300, 1);
-  f.camera.panManually(.9);
-  f.camera.setFollowing(true);
-  assert.equal(f.frames.size, 1);
-  f.settle();
-  assert.equal(f.camera.pan, target(380));
-  assert.equal(f.camera.attached, true);
-});
-
-test('a new room cuts to the penguin and resumes following', () => {
-  const f = fixture();
-  f.report(380, 300, 1);
-  f.camera.panManually(0);
   f.report(120, 280, 1);
-  assert.equal(f.camera.following, true);
   assert.equal(f.camera.pan, target(120));
   assert.equal(f.frames.size, 0);
 });
@@ -128,28 +92,29 @@ test('loading screens and mini-games are centered; the next room cuts back to th
   assert.equal(f.frames.size, 0);
 });
 
-test('a loading screen is centered even after looking aside, and the player can still look around', () => {
-  const f = fixture();
-  f.report(380, 300, 1);
-  f.camera.panManually(0);
-  f.camera.handleMessage('glaciarCamera', 'clear');
-  assert.equal(f.camera.pan, .5);
-  f.camera.panManually(.2);
-  f.camera.refresh(true);
-  assert.equal(f.camera.pan, .2, 'a resize does not undo a manual look at a wide mini-game');
-  f.report(300, 300, 1);
-  assert.equal(f.camera.following, true);
-  assert.equal(f.camera.pan, target(300));
-});
-
-test('before the first sighting (login, server list) the view stays centered unless moved', () => {
+test('before the first sighting (login, server list) the view stays centered', () => {
   const f = fixture();
   f.camera.refresh(true);
   assert.equal(f.camera.pan, .5);
   assert.deepEqual(f.rendered, []);
-  f.camera.panManually(.8);
-  f.camera.refresh(true);
-  assert.equal(f.camera.pan, .8);
+});
+
+test('turning active again glides to the penguin, and reduced motion cuts instead', () => {
+  const f = fixture();
+  f.report(380, 300, 1);
+  f.setActive(false);
+  f.camera.refresh();
+  f.report(600);
+  assert.equal(f.camera.pan, target(380), 'an inactive view does not move');
+  f.setActive(true);
+  f.camera.refresh();
+  assert.equal(f.frames.size, 1, 'glides instead of jumping');
+  f.settle();
+  assert.equal(f.camera.attached, true);
+  assert.equal(f.camera.pan, target(600));
+  f.report(604);
+  assert.equal(f.camera.pan, target(604), 'locked on again: no lag');
+  assert.equal(f.frames.size, 0);
 });
 
 test('whole-game, landscape and hidden views never move; reduced motion never glides', () => {
@@ -162,10 +127,13 @@ test('whole-game, landscape and hidden views never move; reduced motion never gl
   f.camera.refresh(true);
   assert.equal(f.camera.pan, target(604));
   f.setReduced(true);
-  f.camera.panManually(0);
-  f.camera.setFollowing(true);
+  f.setActive(false);
+  f.camera.refresh();
+  f.report(300);
+  f.setActive(true);
+  f.camera.refresh();
   assert.equal(f.frames.size, 0);
-  assert.equal(f.camera.pan, target(604));
+  assert.equal(f.camera.pan, target(300));
   f.camera.handleMessage('glaciarCamera', 'clear');
   assert.equal(f.camera.pan, .5);
   assert.equal(f.frames.size, 0);
@@ -196,8 +164,8 @@ test('the engine gets "left,right" while the view is cropped and "" when the who
   const [left, right] = f.camera.hudView().split(',').map(Number);
   const strip = Camera.visibleStage(f.camera.pan, geometry);
   assert.ok(Math.abs(left - strip.left) < .01 && Math.abs(right - strip.right) < .01);
-  f.camera.panManually(0);
-  assert.ok(Number(f.camera.hudView().split(',')[0]) < left, 'follows a manual look aside too');
+  f.report(300);
+  assert.ok(Number(f.camera.hudView().split(',')[0]) < left, 'moves with the penguin');
   f.setActive(false);
   assert.equal(f.camera.hudView(), '');
 });
@@ -217,4 +185,10 @@ test('ignores unrelated commands and malformed reports; the command matches in a
   assert.equal(f.camera.position, null);
   assert.deepEqual(f.rendered, []);
   assert.equal(f.camera.handleMessage('GLACIARCAMERA', '380,300,1'), true);
+});
+
+test('the page has no manual view slider: the camera always follows the penguin', () => {
+  assert.doesNotMatch(html, /class="pan"|id="pan"|id="camera-follow"|--pan-h/);
+  assert.equal(typeof Camera.prototype.panManually, 'undefined');
+  assert.equal(typeof Camera.prototype.setFollowing, 'undefined');
 });

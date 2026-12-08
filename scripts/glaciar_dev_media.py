@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 VENDOR_MEDIA = ROOT / 'vendor' / 'vanilla-media' / 'media'
 PATCH_DIR = ROOT / '.local' / 'glaciar-dev' / 'patched-swfs'
 PATCH_STRINGS = ROOT / '.local' / 'glaciar-dev' / 'patched-strings'
-PATCHED = ('login.swf', 'create.swf', 'engine.swf')
+PATCHED = ('login.swf', 'shell.swf', 'create.swf', 'engine.swf')
 LANGS = ('de', 'en', 'es', 'fr', 'pt', 'ru')
 STRING_FILES = ('game_strings.json', 'game_strings.jsonp')
 BUNDLE_FILE = 'game_configs.bin'
@@ -101,6 +101,8 @@ def dev_shell_mounts() -> list[str]:
         f'{ROOT}/containers/web/index.html:/srv/play/index.html:ro',
         f'{ROOT}/containers/web/puffle.html:/srv/play/puffle/index.html:ro',
         f'{ROOT}/containers/web/register.html:/srv/play/register.html:ro',
+        f'{ROOT}/containers/web/reglas.html:/srv/play/reglas.html:ro',
+        f'{ROOT}/containers/web/cuenta:/srv/play/cuenta:ro',
         f'{ROOT}/containers/web/default.conf:/etc/nginx/conf.d/default.conf:ro',
         f'{ROOT}/containers/web/sw.js:/srv/play/sw.js:ro',
         f'{ROOT}/containers/web/manifest.webmanifest:/srv/play/manifest.webmanifest:ro',

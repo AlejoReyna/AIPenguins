@@ -8,7 +8,7 @@
 **A self-hosted Club Penguin world on a single Raspberry Pi, with AI-driven penguins,<br>
 a mobile version, and a production-style delivery pipeline.**
 
-[![CI](https://github.com/AlejoReyna/ClubPenguinFork/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AlejoReyna/ClubPenguinFork/actions/workflows/ci.yml)
+[![CI](https://github.com/AlejoReyna/AIPenguins/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AlejoReyna/AIPenguins/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
 ![Kubernetes](https://img.shields.io/badge/K3s-Raspberry%20Pi%205-FFC61C?logo=k3s&logoColor=black)
 ![Terraform](https://img.shields.io/badge/Terraform-Kubernetes-7B42BC?logo=terraform&logoColor=white)
@@ -94,7 +94,7 @@ Component-level detail, ports and network policies are in [docs/architecture.md]
 
 ## Published images
 
-The [GitHub Packages page](https://github.com/AlejoReyna/ClubPenguinFork/pkgs/container/clubpenguinfork%2Fweb) lists the web image and its version tags. The four packages use the prefix `ghcr.io/alejoreyna/clubpenguinfork` with the component names `web`, `runtime`, `database`, and `bots`.
+The [GitHub Packages page](https://github.com/users/AlejoReyna/packages/container/package/clubpenguinfork%2Fweb) lists the web image and its version tags. The four packages use the prefix `ghcr.io/alejoreyna/clubpenguinfork` with the component names `web`, `runtime`, `database`, and `bots`; they kept the old name when the repository was renamed to AIPenguins.
 
 The published releases target `linux/arm64`. Use the tags from the same release when deploying the stack. The database image contains the upstream schema and lab seed migrations. See [Operations](docs/operations.md#first-time-setup) for the K3s setup.
 

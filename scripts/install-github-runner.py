@@ -8,7 +8,7 @@ import subprocess
 import tarfile
 import urllib.request
 
-REPO = 'AlejoReyna/ClubPenguinFork'
+REPO = 'AlejoReyna/AIPenguins'
 ROOT = Path(__file__).resolve().parents[1]
 
 

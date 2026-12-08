@@ -51,6 +51,19 @@ CLOUDFLARED = {
 KIND = {('create',): 'create', ('update',): 'update', ('delete',): 'delete', ('read',): 'read', ('no-op',): 'no-op',
         ('delete', 'create'): 'replace', ('create', 'delete'): 'replace'}
 
+# One-time adoption of the live ConfigMaps installed before PR #83.
+LIVE_CAST_PREVIOUS = 'kubernetes_config_map_v1.bots_cast[0]'
+LIVE_ADOPTIONS = {
+    'kubernetes_config_map_v1.bots_cast_live[0]': 'clubpenguin/bots-cast-party-on-demand',
+    'kubernetes_config_map_v1.web_cache_startup[0]': 'clubpenguin/web-cache-startup-v2',
+}
+BOTS_DEPLOYMENT = 'kubernetes_deployment_v1.bots[0]'
+CAST_CHECKSUM_PATH = 'spec[0].template[0].metadata[0].annotations.checksum/cast'
+CAST_CHECKSUM_CHANGE = (
+    '001bb7e7be3759dd1f32f2cdd911ab568f1c72ec64c1edc5cebca0ef4b01de46',
+    '6eb8b6d11e3e2d448b8131fa809c168fd0b3965c8e303d8fc422e00d675ec66f',
+)
+
 
 def matches(patterns, address):
     return any(re.search(pattern, address) for pattern in patterns)
@@ -117,15 +130,37 @@ def added_play_url(before, after, public_hostname):
             and [item for item in new if item.get('name') != 'PLAY_URL'] == old)
 
 
+def live_migration_step(address, kind, before, after, importing):
+    """Identify exact state-only operations and the reviewed cast rollout."""
+    if kind in ('import', 'forget'):
+        document = after if kind == 'import' else before
+        metadata = (document.get('metadata') or [{}])[0]
+        object_id = f"{metadata.get('namespace')}/{metadata.get('name')}"
+        if kind == 'import':
+            return importing.get('id') == object_id == LIVE_ADOPTIONS.get(address)
+        return address == LIVE_CAST_PREVIOUS and object_id == 'clubpenguin/bots-cast'
+    if address == BOTS_DEPLOYMENT and kind == 'update' and not importing:
+        try:
+            checksums = tuple(doc['spec'][0]['template'][0]['metadata'][0]['annotations']['checksum/cast']
+                              for doc in (before, after))
+        except (KeyError, IndexError, TypeError):
+            return False
+        return checksums == CAST_CHECKSUM_CHANGE
+    return False
+
+
 def summarize(plan, public_hostname=None):
     changes = []
     for resource in plan.get('resource_changes', []):
         change = resource['change']
         kind = KIND.get(tuple(change['actions']), '+'.join(change['actions']))
+        importing = change.get('importing') or {}
+        if importing:
+            kind = 'import' if kind == 'no-op' else f'import+{kind}'
         if kind in ('no-op', 'read'):
             continue
         before, after = change.get('before') or {}, change.get('after') or {}
-        paths = diff_paths(before, after, change.get('after_unknown')) if kind == 'update' else []
+        paths = diff_paths(before, after, change.get('after_unknown')) if kind in ('update', 'import+update') else []
         namespace = None
         for document in (after, before):
             meta = (document.get('metadata') or [{}]) if isinstance(document.get('metadata'), list) else [{}]
@@ -138,7 +173,8 @@ def summarize(plan, public_hostname=None):
             'namespace': namespace,
             'adds_play_url': resource['address'].startswith('kubernetes_deployment_v1.runtime[')
             and added_play_url(before, after, public_hostname),
-            'restarts': kind == 'update' and any(p.startswith('spec[0].template') for p in paths),
+            'live_migration_step': live_migration_step(resource['address'], kind, before, after, importing),
+            'restarts': kind in ('update', 'import+update') and any(p.startswith('spec[0].template') for p in paths),
         })
     return changes
 
@@ -148,7 +184,7 @@ def classify(changes, live=None, allow_destructive=(), expect=None):
     allow = set(allow_destructive)
     blocked, notes, backup_reasons, adoption = [], [], [], []
     for item in changes:
-        address, kind = item['address'], item['kind']
+        address, kind = item['address'], item['kind'].removeprefix('import+')
         if item['type'] not in KNOWN_TYPES:
             blocked.append(f'{address}: resource type outside the lab scope')
         if item['namespace'] and item['namespace'] not in LAB_NAMESPACES:
@@ -168,8 +204,20 @@ def classify(changes, live=None, allow_destructive=(), expect=None):
         if item['restarts']:
             notes.append(f'{address} will restart its pods')
     if expect in EXPECTATIONS:
+        adoption_steps = {item['address'] for item in changes
+                          if item['kind'] in ('import', 'forget') and item.get('live_migration_step')}
+        adopting_live = expect == 'images-only' and adoption_steps == {*LIVE_ADOPTIONS, LIVE_CAST_PREVIOUS}
+        if adopting_live:
+            notes.append('Adopting the two existing ConfigMaps and retaining the previous ConfigMap on the cluster.')
         for item in changes:
             paths = item['paths']
+            if adopting_live and item.get('live_migration_step'):
+                if item['address'] in adoption_steps:
+                    continue
+                if item['address'] == BOTS_DEPLOYMENT:
+                    paths = [p for p in paths if p != CAST_CHECKSUM_PATH]
+                    if not paths:
+                        continue
             web_deadline = item['address'] == 'kubernetes_deployment_v1.web[0]'
             only_images = (item['kind'] == 'update' and paths and all(
                 p.endswith('.image') or (web_deadline and p.endswith('.progress_deadline_seconds'))
@@ -190,7 +238,7 @@ def classify(changes, live=None, allow_destructive=(), expect=None):
 
 def render(changes, verdict):
     lines = []
-    symbols = {'create': '+', 'update': '~', 'delete': '-', 'replace': '-/+'}
+    symbols = {'create': '+', 'update': '~', 'delete': '-', 'replace': '-/+', 'import': '→', 'forget': '↛'}
     for item in changes:
         lines.append(f'{symbols.get(item["kind"], "?"):>3} {item["address"]}  [{item["kind"]}]')
         for old, new in item['images'].values():

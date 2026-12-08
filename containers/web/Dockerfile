@@ -12,9 +12,10 @@ COPY --from=ruffle . /srv/ruffle
 COPY --from=puffle-client companion.zip /srv/play/puffle/companion.zip
 COPY --from=puffle-client build.json /srv/play/puffle/build.json
 COPY default.conf /etc/nginx/conf.d/default.conf
-COPY index.html register.html manifest.webmanifest sw.js dialog-bots-mentions.json /srv/play/
+COPY index.html register.html reglas.html manifest.webmanifest sw.js dialog-bots-mentions.json /srv/play/
 COPY puffle.html /srv/play/puffle/index.html
 COPY icons/ /srv/play/icons/
+COPY cuenta/ /srv/play/cuenta/
 # The media dump leaves global/clothing as root-only; unprivileged nginx must traverse it.
 USER 0
 RUN chmod -R a+rX /srv/media/play/v2/content/global/clothing

@@ -19,6 +19,7 @@
 <link rel="icon" href="/icons/puffle-headphones.webp" type="image/webp">
 <link rel="icon" href="/icons/aipenguins-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="/icons/puffle-headphones.webp">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Asap:wght@500;600&display=swap">
 <title>AIPenguins | by Alexis Reyna</title>
 <style>
   /* El fondo IMITA el borde del SWF: el contenedor desaparece y solo queda el juego. */
@@ -138,7 +139,6 @@
   .chip-ico{flex:none;width:22px;height:16px;border:2px solid #fff;border-radius:4px}
   .chip button{flex:none;width:36px;height:36px;border:0;border-radius:50%;background:transparent;color:#fff;font:400 22px/1 system-ui;cursor:pointer}
   .chip button:hover{background:#ffffff26}
-  .pan{display:none}
 
   /* Panel de infraestructura: lateral oscuro. En escritorio reserva su ancho (main y .bar se
      comprimen hacia la izquierda y Ruffle se reescala sin recargar); en pantallas estrechas es
@@ -229,14 +229,13 @@
   #dlg-panel .dlg-pie{width:100%;box-sizing:border-box}
 
   /* Vertical: el juego llena SIEMPRE el alto sobre los controles inferiores (760×480, sin deformar)
-     y la cámara sigue a tu pingüino; el deslizador mira hacia los lados. «Ver el juego completo» es
+     y la cámara sigue a tu pingüino. «Ver el juego completo» es
      un vistazo temporal: al recargar vuelve a llenar el alto. Los paneles son hojas superpuestas,
      sin reservar una zona vacía. Coincide con mqVertical. */
   @media(orientation:portrait) and (max-width:900px){
-    :root{--bar-h:calc(64px + env(safe-area-inset-bottom));--pan-h:30px}
-    :root.fit-game{--pan-h:0px}
+    :root{--bar-h:calc(64px + env(safe-area-inset-bottom))}
     /* Instalada (barra de estado translúcida), el HUD superior no queda bajo la hora ni el notch. */
-    main{top:env(safe-area-inset-top);left:0;right:0;bottom:calc(var(--bar-h) + var(--pan-h));height:auto;
+    main{top:env(safe-area-inset-top);left:0;right:0;bottom:var(--bar-h);height:auto;
          align-items:center;justify-content:flex-start;transition:none}
     #estado{top:12px}
     #game{width:max(100cqw,158.333333cqh);height:100cqh;max-height:none;
@@ -261,23 +260,14 @@
     .bar #zoom .zoom-plus{display:none}
     .fit-game .bar #zoom .zoom-plus{display:block}
     .bar [aria-expanded="true"]{background:#06447f;box-shadow:inset 0 0 0 2px #ffffff8c}
-    .pan{display:flex;align-items:center;gap:8px;position:fixed;z-index:30;bottom:var(--bar-h);left:0;right:0;width:100%;height:var(--pan-h);
-         margin:0;padding:0 12px;background:#086aa8}
-    .pan input{flex:1;min-width:0;height:100%;margin:0;accent-color:#fff;cursor:ew-resize}
-    .pan button{display:grid;place-items:center;flex:none;width:44px;height:28px;padding:0;border:0;border-radius:6px;
-                background:#fff;color:#0758a5;cursor:pointer}
-    /* Atenuado mientras la cámara ya te sigue; se enciende cuando miras hacia un lado. */
-    .pan button:disabled{background:transparent;color:#fff;opacity:.45;cursor:default}
-    .pan :focus-visible{outline:2px solid #fff;outline-offset:2px}
-    .fit-game .pan{display:none}
-    .chip{bottom:calc(var(--bar-h) + var(--pan-h) + 12px)}
+    .chip{bottom:calc(var(--bar-h) + 12px)}
     .globo{position:fixed;z-index:40;left:8px!important;right:8px;top:auto!important;width:auto;
-           bottom:calc(var(--bar-h) + var(--pan-h) + 8px);
-           max-height:calc(100dvh - var(--bar-h) - var(--pan-h) - 24px - env(safe-area-inset-top));overflow:auto}
+           bottom:calc(var(--bar-h) + 8px);
+           max-height:calc(100dvh - var(--bar-h) - 24px - env(safe-area-inset-top));overflow:auto}
     .globo::before{display:none}
-    .infra{top:auto;left:8px;right:8px;bottom:calc(var(--bar-h) + var(--pan-h) + 8px);width:auto;
-           height:min(70dvh,42rem);max-height:calc(100dvh - var(--bar-h) - var(--pan-h) - 24px - env(safe-area-inset-top));
-           border:1px solid #2a2a31;border-radius:18px;padding-top:0;transform:translateY(calc(100% + var(--bar-h) + var(--pan-h) + 8px))}
+    .infra{top:auto;left:8px;right:8px;bottom:calc(var(--bar-h) + 8px);width:auto;
+           height:min(70dvh,42rem);max-height:calc(100dvh - var(--bar-h) - 24px - env(safe-area-inset-top));
+           border:1px solid #2a2a31;border-radius:18px;padding-top:0;transform:translateY(calc(100% + var(--bar-h) + 8px))}
   }
 
   /* ===== Móvil HORIZONTAL (poca altura): la barra pasa a un riel lateral y el juego usa TODA la altura.
@@ -302,9 +292,8 @@
 
   /* Teléfono en el login (vertical u horizontal): el login.swf parcheado informa qué vista se ve y
      el escenario entero se escala y coloca (px calculados en JS) para que esa vista quepa completa;
-     lo que sobra es el azul del borde del SWF. Sin deslizador ni «juego completo»: no hay nada que
+     lo que sobra es el azul del borde del SWF. Sin «juego completo»: no hay nada que
      mirar a los lados. Solo se activa con mqVertical o mqRiel. */
-  :root.login-fit{--pan-h:0px}
   .login-fit main{display:block}
   .login-fit #game{position:absolute;left:0;top:0;width:var(--fit-w);height:auto;max-height:none;
                    transform:translate(var(--fit-x),var(--fit-y));
@@ -313,7 +302,6 @@
                    mask-image:linear-gradient(#0000,#000 4%,#000 96%,#0000)}
   /* El marco blanco inferior del SWF asoma ~5 px sobre el recorte normal; aquí se ve el borde: recortar más. */
   .login-fit ruffle-player{clip-path:inset(1.25% .789474% 1.6% .789474%)}
-  .login-fit .pan{display:none}
   .login-fit .bar #zoom:disabled{opacity:.45;cursor:default}
   @media(prefers-reduced-motion:reduce){
     .infra,html.infra-abierto #infra-panel,html.dlg-abierto #dlg-panel,main,.bar{transition:none!important}
@@ -354,6 +342,39 @@
     .bar .language-classic svg{width:20px;height:20px}
     .bar .language-classic select{min-height:18px;height:18px;width:40px;font-size:11px}
   }
+
+  /* Login propio (HTML) encima del formulario «pingüino nuevo» del juego: misma estética que
+     /register.html. El login.swf parcheado (mobile_login.as) recoge nombre y contraseña y los manda
+     con su propio botón; mientras no lo pide, este formulario no aparece y queda el de Flash. */
+  #login-html{position:absolute;inset:0;z-index:4;overflow:auto;-webkit-overflow-scrolling:touch;
+    display:flex;align-items:safe center;justify-content:center;padding:24px 22px;
+    background:radial-gradient(ellipse 75% 60% at 50% 48%,#4c9ae6 0%,#3a85d6 35%,#2b6ec1 70%,#2258a6 100%);
+    font-family:'Burbank Small','Asap',system-ui,sans-serif;font-weight:500;color:#0d1f3a}
+  #login-html[hidden]{display:none}
+  #login-html .lh-caja{width:100%;max-width:400px;text-align:center}
+  #login-html form{display:grid;gap:14px;text-align:left}
+  #login-html label{display:block;font-size:20px;margin:0 0 5px}
+  #login-html input[type=text],#login-html input[type=password]{width:100%;height:46px;padding:0 12px;font:inherit;
+    font-size:20px;color:#0d1f3a;background:#fff;border:1.5px solid #13325e;border-radius:0;outline:none;-webkit-appearance:none;
+    user-select:text;-webkit-user-select:text}
+  #login-html input:focus{box-shadow:0 0 0 3px #ffffff80}
+  #login-html .lh-check{display:flex;align-items:center;gap:12px;font-size:20px;cursor:pointer;margin:2px 0}
+  #login-html .lh-check input{appearance:none;-webkit-appearance:none;width:30px;height:30px;margin:0;flex:none;background:#fff;
+    border:3px solid #163a6c;border-radius:3px;display:grid;place-content:center;cursor:pointer}
+  #login-html .lh-check input:checked::after{content:'';width:14px;height:8px;border:solid #163a6c;border-width:0 0 4px 4px;
+    transform:translateY(-2px) rotate(-45deg)}
+  #login-html .lh-boton{margin:12px auto 0;display:block;width:min(100%,300px);height:74px;border-radius:26px;cursor:pointer;
+    font:inherit;font-size:30px;color:#fff;letter-spacing:.2px;
+    background:linear-gradient(180deg,#67a8ec 0%,#4f8fe0 22%,#2f6cc9 52%,#2559b8 78%,#2a62c2 100%);border:4px solid #183c80;
+    box-shadow:inset 0 0 0 3px #57b8f3,inset 0 -6px 0 2px #2a64c4,inset 0 6px 10px #ffffff40,0 3px 0 #10306b,0 6px 12px #0003;
+    text-shadow:0 1px 1px #0003}
+  #login-html .lh-boton:active{transform:translateY(2px)}
+  #login-html .lh-aviso{min-height:24px;margin:10px 0 0;font-size:17px;color:#ffe38a;text-align:center}
+  #login-html .lh-enlaces{margin-top:18px;display:grid;gap:14px;font-size:21px}
+  #login-html .lh-enlaces a,#login-html .lh-enlaces button{color:#fff;text-decoration:none;background:none;border:0;padding:0;
+    font:inherit;cursor:pointer}
+  #login-html .lh-enlaces span{color:#0d1f3a}
+  #login-html .lh-enlaces [hidden]{display:none}
 </style>
 </head>
 <body>
@@ -456,14 +477,30 @@
 
 <main aria-label="Club Penguin · Glaciar">
   <div id="game"></div>
+  <section id="login-html" hidden aria-labelledby="lh-titulo">
+    <div class="lh-caja">
+      <h2 id="lh-titulo" class="sr">Iniciar sesión</h2>
+      <form id="lh-form" novalidate>
+        <div><label for="lh-nombre">Nombre del pingüino:</label>
+          <input id="lh-nombre" name="username" type="text" autocomplete="username" autocapitalize="none" autocorrect="off"
+                 spellcheck="false" maxlength="12" required></div>
+        <div><label for="lh-pass">Contraseña:</label>
+          <input id="lh-pass" name="password" type="password" autocomplete="current-password" required></div>
+        <label class="lh-check"><input type="checkbox" id="lh-recordarme"> <span>Recordarme en este equipo</span></label>
+        <label class="lh-check"><input type="checkbox" id="lh-recordar-pass"> <span>Recordar mi contraseña</span></label>
+        <button class="lh-boton" type="submit">Iniciar sesión</button>
+        <p class="lh-aviso" id="lh-aviso" role="alert"></p>
+      </form>
+      <nav class="lh-enlaces">
+        <button type="button" id="lh-volver" hidden>Volver</button>
+        <span>¿Todavía no tienes tu pingüino?</span>
+        <a href="/register.html">Crear una cuenta gratuita</a>
+        <a href="/reglas.html">Reglas de AI Penguins</a>
+      </nav>
+    </div>
+  </section>
   <p id="estado" role="status" class="on">Cargando el glaciar…</p>
 </main>
-<div class="pan">
-  <input id="pan" type="range" min="0" max="100" value="50" aria-label="Mover la vista de lado a lado" title="Mover la vista de lado a lado">
-  <button id="camera-follow" type="button" aria-label="Volver a mi pingüino" title="Volver a mi pingüino" disabled>
-    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
-  </button>
-</div>
 <div id="rota" class="chip" role="status" hidden>
   <span class="chip-ico" id="rota-ico" aria-hidden="true"></span>
   <p></p>
@@ -478,21 +515,17 @@
   (() => {
     'use strict';
     const ANCHO_SWF = 760;
-    const PAUSA_MS = 250;   // sin reportes durante más tiempo: el pingüino estaba quieto
     const SUAVE_MS = 90;    // constante de tiempo al volver a enganchar la vista
     const ENGANCHE = .002;  // a esta distancia (fracción del recorrido) la vista queda fija a él
 
     class GlaciarMobileCamera {
-      constructor({geometry, render, active, reducedMotion = () => false, now = () => performance.now(),
+      constructor({geometry, render, active, reducedMotion = () => false,
                    requestFrame = callback => requestAnimationFrame(callback),
                    cancelFrame = frame => cancelAnimationFrame(frame)}) {
-        Object.assign(this, {geometry, render, active, reducedMotion, now, requestFrame, cancelFrame});
+        Object.assign(this, {geometry, render, active, reducedMotion, requestFrame, cancelFrame});
         this.position = null;    // {x, y} en el escenario; null sin avatar (carga, login, minijuego)
-        this.following = true;   // la vista se mueve sola: al pingüino o, sin avatar, al centro
         this.attached = false;   // fijada a él en cada cuadro de Ruffle, sin retraso ni temblor
         this.pan = this.target = .5;
-        this.lastReport = -Infinity;
-        this.manualAt = -Infinity;
         this.frame = null;
         this.lastTime = 0;
         this.tick = this.tick.bind(this);
@@ -532,7 +565,6 @@
           // El motor quitó la sala y mostró la pantalla de carga en el mismo cuadro (o abrió un
           // minijuego): corte al centro, como un cambio de escena, hasta el pingüino en la sala nueva.
           this.position = null;
-          this.following = true;
           this.refresh(true);
           return true;
         }
@@ -541,44 +573,17 @@
             !['0', '1'].includes(campos[2])) return false;
         const [x, y] = campos.map(Number);
         if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
-        const ahora = this.now();
-        const arranca = ahora - this.lastReport > PAUSA_MS;  // primer paso tras estar quieto
-        this.lastReport = ahora;
         const nuevo = this.position === null || campos[2] === '1';
         this.position = {x, y};
-        if (nuevo) {
-          // Sala nueva o primer avistamiento: corte directo al pingüino, como un cambio de escena.
-          this.following = true;
-          this.refresh(true);
-        } else if (!this.following && arranca && ahora - this.manualAt > PAUSA_MS) {
-          // Tras mirar con el deslizador, la siguiente caminata vuelve a seguirlo con suavidad.
-          this.setFollowing(true);
-        } else {
-          this.refresh();
-        }
+        // Sala nueva o primer avistamiento: corte directo al pingüino, como un cambio de escena.
+        this.refresh(nuevo);
         return true;
-      }
-
-      setFollowing(enabled) {
-        this.following = Boolean(enabled);
-        this.attached = false;
-        this.refresh();
-      }
-
-      panManually(value) {
-        if (!Number.isFinite(value)) return;
-        this.following = false;
-        this.attached = false;
-        this.manualAt = this.now();
-        this.stop();
-        this.target = Math.max(0, Math.min(1, value));
-        this.show(this.target);
       }
 
       // Objetivo: tu pingüino o, sin avatar, el centro (carga, minijuego, login).
       // snap: recolocar sin animación (sala nueva, cambio de tamaño o de encuadre).
       refresh(snap = false) {
-        if (!this.following || !this.active()) {
+        if (!this.active()) {
           this.attached = false;
           this.stop();
           return;
@@ -597,7 +602,7 @@
 
       tick(time) {
         this.frame = null;
-        if (!this.following || !this.active()) { this.stop(); return; }
+        if (!this.active()) { this.stop(); return; }
         const dt = this.lastTime ? Math.min(64, Math.max(0, time - this.lastTime)) : 16.67;
         this.lastTime = time;
         const siguiente = this.pan + (this.target - this.pan) * (1 - Math.exp(-dt / SUAVE_MS));
@@ -732,7 +737,126 @@
     globalThis.GlaciarLoginFrame = GlaciarLoginFrame;
   })();
 </script>
-<script src="/ruffle/ruffle.js" defer></script>
+<script id="login-html-js">
+  // Login propio en HTML sobre el formulario «pingüino nuevo» del juego (ver mobile_login.as).
+  // Estado del juego: el aviso fscommand("glaciarLogin", …). Acción para el juego: take(), que el
+  // shell.swf llama unas veces por segundo mientras ese formulario está en pantalla.
+  (() => {
+    const TEXTOS_EN = {
+      'lh-titulo': 'Log in', 'label[for=lh-nombre]': 'Penguin Name:', 'label[for=lh-pass]': 'Password:',
+      '#lh-recordarme + span': 'Remember me on this computer', '#lh-recordar-pass + span': 'Remember my password',
+      '.lh-boton': 'Log in', '#lh-volver': 'Back', '.lh-enlaces span': "Don't have a penguin?",
+      '.lh-enlaces a[href="/register.html"]': 'Create a free account', '.lh-enlaces a[href="/reglas.html"]': 'AI Penguins Rules',
+    };
+    class GlaciarHtmlLogin {
+      static ESPERA_MS = 30000;  // sin respuesta del juego tras enviar: vuelve el formulario
+
+      // "newplayer" / "newplayer-noback" solos: el formulario a la vista, sin error ni diálogo encima.
+      static parse(raw) {
+        const texto = typeof raw === 'string' ? raw : '';
+        const vista = texto.split(',')[0];
+        return {vista, formulario: /^newplayer(-noback)?$/.test(texto), volver: texto === 'newplayer'};
+      }
+
+      constructor(el, {now = () => Date.now()} = {}) {
+        this.el = el;
+        this.now = now;
+        this.listo = false;       // el juego ya preguntó: sabe recoger el formulario
+        this.pendiente = null;    // acción que el juego todavía no recogió
+        this.enviado = null;      // hora en que el juego recogió el nombre y la contraseña
+        this.crudo = '';
+      }
+
+      static attach(el) {
+        const login = new GlaciarHtmlLogin(el);
+        if (el.english) {
+          for (const [sel, texto] of Object.entries(TEXTOS_EN)) {
+            const nodo = sel.startsWith('lh-') ? document.getElementById(sel) : el.root.querySelector(sel);
+            if (nodo) nodo.textContent = texto;
+          }
+          el.root.setAttribute('lang', 'en');
+        }
+        el.form.addEventListener('submit', evento => { evento.preventDefault(); login.enviar(); });
+        el.back.addEventListener('click', () => login.volver());
+        // «Recordar mi contraseña» incluye recordar el pingüino, como en el juego.
+        el.rememberPassword.addEventListener('change', () => { if (el.rememberPassword.checked) el.remember.checked = true; });
+        el.remember.addEventListener('change', () => { if (!el.remember.checked) el.rememberPassword.checked = false; });
+        return login;
+      }
+
+      aviso(texto) { this.el.notice.textContent = texto; }
+
+      enviar() {
+        const nombre = this.el.name.value.trim();
+        const clave = this.el.password.value;
+        if (!nombre || !clave) {
+          this.aviso(this.el.english ? 'Enter your penguin name and password.' : 'Escribe el nombre de tu pingüino y tu contraseña.');
+          (nombre ? this.el.password : this.el.name).focus();
+          return false;
+        }
+        this.aviso('');
+        this.pendiente = ['login', this.el.remember.checked || this.el.rememberPassword.checked ? 1 : 0,
+                          this.el.rememberPassword.checked ? 1 : 0, nombre, clave].join('\n');
+        this.pintar();
+        return true;
+      }
+
+      volver() {
+        this.pendiente = 'back';
+        this.pintar();
+      }
+
+      // ExternalInterface.call("glaciarTakeLogin"): la acción pendiente, una sola vez, o "".
+      take() {
+        this.listo = true;
+        const accion = this.pendiente || '';
+        this.pendiente = null;
+        if (accion.startsWith('login\n')) {
+          this.enviado = this.now();
+          this.el.password.value = '';
+        } else if (this.enviado !== null && this.now() - this.enviado > GlaciarHtmlLogin.ESPERA_MS) {
+          this.enviado = null;
+          this.aviso(this.el.english ? 'The game did not answer. Try again.' : 'El juego no respondió. Inténtalo de nuevo.');
+        }
+        this.pintar();
+        return accion;
+      }
+
+      // fscommand("glaciarLogin", …)
+      estado(crudo) {
+        this.crudo = typeof crudo === 'string' ? crudo : '';
+        const {vista, formulario} = GlaciarHtmlLogin.parse(this.crudo);
+        // Error, diálogo u otra pantalla: el juego ya contestó al envío.
+        if (!formulario) this.enviado = null;
+        if (vista !== 'newplayer') this.pendiente = null;
+        this.pintar();
+      }
+
+      visible() {
+        return this.listo && this.enviado === null && GlaciarHtmlLogin.parse(this.crudo).formulario;
+      }
+
+      pintar() {
+        const antes = !this.el.root.hidden;
+        const ver = this.visible();
+        this.el.root.hidden = !ver;
+        this.el.back.hidden = !GlaciarHtmlLogin.parse(this.crudo).volver;
+        const boton = this.el.form.querySelector('button[type=submit]');
+        if (boton) boton.disabled = this.pendiente !== null;
+        // Al aparecer (o volver tras un error), el cursor va al primer campo vacío.
+        if (ver && !antes) (this.el.name.value ? this.el.password : this.el.name).focus({preventScroll: true});
+      }
+    }
+    globalThis.GlaciarHtmlLogin = GlaciarHtmlLogin;
+  })();
+</script>
+<!-- Ruffle 0.7.1 desde jsDelivr (los mismos archivos, byte a byte, que /ruffle/): el .wasm pesa ~14 MB y
+     Cloudflare no lo guarda en caché, así que desde el Pi bajaba a ~350 KB/s y en datos móviles iOS cortaba la
+     descarga («failed to load the required .wasm»). Si el CDN no responde, se usa la copia local. -->
+<script src="https://cdn.jsdelivr.net/npm/@ruffle-rs/ruffle@0.7.1/ruffle.js"
+        integrity="sha384-6NrmfJx+zTZZPW41eipMGvyVrfvsDKenrh0v/YJ+nJq0WzzLvOHX6GCcQQ1GbIic"
+        crossorigin="anonymous" defer
+        onerror="var s=document.createElement('script');s.src='/ruffle/ruffle.js';document.head.appendChild(s)"></script>
 <script>
   // Spotify solo acepta 127.0.0.1 (no «localhost») y la cookie del puffle vive en ese origen.
   if (location.hostname === 'localhost') location.replace(location.href.replace('//localhost', '//127.0.0.1'));
@@ -878,10 +1002,6 @@
     document.getElementById('etiqueta-idioma').textContent = 'Language';
     document.getElementById('fs-txt').textContent = 'Fullscreen';
     document.getElementById('puffle-txt').textContent = 'My puffle';
-    document.getElementById('pan').setAttribute('aria-label', 'Move the view from side to side');
-    document.getElementById('pan').title = 'Move the view from side to side';
-    document.getElementById('camera-follow').setAttribute('aria-label', 'Back to my penguin');
-    document.getElementById('camera-follow').title = 'Back to my penguin';
     const infraBtn = document.getElementById('infra');
     infraBtn.setAttribute('aria-label', 'Infrastructure');
     infraBtn.title = 'Infrastructure';
@@ -937,8 +1057,6 @@
   // Vertical: el juego llena el alto y la cámara sigue a tu pingüino. «Ver el juego completo» es un
   // vistazo temporal que no se guarda (al recargar vuelve a llenar el alto) y no recarga Ruffle.
   const zoomBoton = document.getElementById('zoom');
-  const deslizador = document.getElementById('pan');
-  const seguirBoton = document.getElementById('camera-follow');
   const juego = document.getElementById('game');
   const escenario = document.querySelector('main');
   let encuadreCompleto = false;
@@ -952,25 +1070,12 @@
       renderWidth: document.getElementById('penguin-player')?.getBoundingClientRect().width || 0,
     }),
     // Solo #game cambia de estilo en cada paso (no todo el documento).
-    render: pan => {
-      juego.style.setProperty('--pan', pan);
-      const valor = String(Math.round(pan * 100));
-      if (deslizador.value !== valor) deslizador.value = valor;
-    },
+    render: pan => juego.style.setProperty('--pan', pan),
     active: () => mqVertical.matches && !encuadreCompleto && vistaLogin === null && document.visibilityState !== 'hidden',
     reducedMotion: () => movimientoReducido.matches,
   });
   // ExternalInterface.call("glaciarHudView") del motor: el dock (con el chat) sigue a la vista, no a la sala.
   window.glaciarHudView = () => camara.hudView();
-  // «Volver a mi pingüino» solo se enciende cuando la vista se apartó de él.
-  const pintarSeguimiento = () => {
-    const apagado = camara.position === null || camara.following;
-    if (seguirBoton.disabled !== apagado) seguirBoton.disabled = apagado;
-  };
-  seguirBoton.addEventListener('click', () => {
-    camara.setFollowing(true);
-    pintarSeguimiento();
-  });
   const pintarEncuadre = () => {
     raizDoc.classList.toggle('fit-game', encuadreCompleto);
     zoomBoton.setAttribute('aria-pressed', String(encuadreCompleto));
@@ -983,10 +1088,6 @@
   zoomBoton.addEventListener('click', () => {
     encuadreCompleto = !encuadreCompleto;
     pintarEncuadre();
-  });
-  deslizador.addEventListener('input', () => {
-    camara.panManually(Number(deslizador.value) / 100);
-    pintarSeguimiento();
   });
   const actualizarCamara = () => camara.refresh(true);
   window.addEventListener('resize', actualizarCamara);
@@ -1003,6 +1104,26 @@
   const esTelefono = () => mqVertical.matches || mqRiel.matches;
   // ExternalInterface.call("glaciarSkipStart") del login: se pregunta cada vez (puede girar).
   window.glaciarSkipStart = () => esTelefono();
+  // Login propio (HTML): tapa el formulario «pingüino nuevo» del juego. El shell.swf parcheado
+  // (mobile_login.as) pregunta unas veces por segundo con ExternalInterface.call("glaciarTakeLogin")
+  // y recibe la acción pendiente una sola vez; el nombre y la contraseña nunca se guardan aquí.
+  // Hasta que el juego pregunta (un shell.swf viejo en caché no lo hace) se ve el formulario de Flash.
+  const loginHtml = GlaciarHtmlLogin.attach({
+    root: document.getElementById('login-html'),
+    form: document.getElementById('lh-form'),
+    name: document.getElementById('lh-nombre'),
+    password: document.getElementById('lh-pass'),
+    remember: document.getElementById('lh-recordarme'),
+    rememberPassword: document.getElementById('lh-recordar-pass'),
+    back: document.getElementById('lh-volver'),
+    notice: document.getElementById('lh-aviso'),
+    english: enIngles,
+  });
+  window.glaciarTakeLogin = () => loginHtml.take();
+  // «Crear una cuenta gratuita» y «Reglas» del juego (también en los pingüinos guardados) llevan a las páginas del sitio.
+  window.glaciarCreateAccount = () => { location.assign('/register.html'); return true; };
+  window.showRules = () => location.assign('/reglas.html');
+
   const pintarLogin = () => {
     const activo = vistaLogin !== null && esTelefono();
     raizDoc.classList.toggle('login-fit', activo);
@@ -1140,6 +1261,14 @@
           location.origin + '/media/play/v2/client/login.swf?v=' + encodeURIComponent(build['login.swf'])
         ]);
       }
+      // En el cliente 2017 las clases del login viven también en shell.swf y son las que corren: el
+      // parche del teléfono va ahí, y el hash evita que un teléfono use un shell.swf viejo en caché.
+      if (build['shell.swf']) {
+        window.RufflePlayer.config.urlRewriteRules.unshift([
+          /^(?:.*\/)?shell\.swf(?:\?.*)?$/,
+          location.origin + '/media/play/v2/client/shell.swf?v=' + encodeURIComponent(build['shell.swf'])
+        ]);
+      }
       // Continuar en la contraseña vuelve al login; el hash evita un create.swf viejo en caché.
       if (build['create.swf']) {
         window.RufflePlayer.config.urlRewriteRules.unshift([
@@ -1156,6 +1285,7 @@
       player.ruffle().addFSCommandHandler((command, payload) => {
         if (typeof command === 'string' && command.toLowerCase() === 'glaciarlogin') {
           verLogin(GlaciarLoginFrame.parse(payload ?? '', idioma));
+          loginHtml.estado(String(payload ?? ''));
           return true;
         }
         if (typeof command === 'string' && command.toLowerCase() === 'glaciarcamera') {
@@ -1171,7 +1301,7 @@
         if (!camara.handleMessage(command, payload)) return false;
         // El motor ya informa de tu pingüino: el login terminó aunque su último aviso se perdiera.
         if (vistaLogin) verLogin(null);
-        pintarSeguimiento();
+        loginHtml.estado('');
         return true;
       });
       // The 2017 client boots through its own AS3 wrapper (club_penguin.swf): it reads
@@ -1249,7 +1379,12 @@
   // El puffleEstado viene del servidor (cookie HttpOnly, mismo origen; nada de :1455).
   // Spotify se conecta en una ventana emergente que, si sale bien, pasa a ser el
   // reproductor web; el resultado llega aquí por un evento de storage del mismo origen.
+  // Interruptor del demo: el puffle y Spotify aún no están terminados, así que se ocultan de la barra
+  // y no se consulta /puffle/. Para volver a mostrarlos, pon true (o abre la página con ?puffle=1).
+  const PUFFLE_SPOTIFY_VISIBLE = false;
+  const puffleSpotifyActivo = PUFFLE_SPOTIFY_VISIBLE || pagina.searchParams.get('puffle') === '1';
   const botonPuffle = document.getElementById('puffle');
+  if (!puffleSpotifyActivo) { botonPuffle.hidden = true; enlaceSpotify.hidden = true; }
   const globo = document.getElementById('globo');
   const g = id => document.getElementById('globo-' + id);
   const puntoAviso = document.getElementById('punto-aviso');
@@ -1490,6 +1625,7 @@
     reloj = setTimeout(refrescar, atento ? 2000 : 6000);
   }
 
+  if (puffleSpotifyActivo) {
   window.addEventListener('storage', e => {
     if (e.key !== 'puffle-spotify' || !e.newValue) return;
     let m = '';
@@ -1511,6 +1647,7 @@
   new ResizeObserver(colocar).observe(barra);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refrescar(); });
   refrescar();
+  }
 
 
   // ---- Panel de infraestructura: datos de /infra/summary.json (mismo origen, resumen agregado) ----

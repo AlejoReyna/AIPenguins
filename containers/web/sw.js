@@ -39,7 +39,8 @@ self.addEventListener('fetch', event => {
   // login must match the page that frames it on phones (an old cached copy shows the banner again).
   // create.swf must match too: an old copy still shows the parent-email screen after Continuar.
   if (url.pathname.endsWith('/engine.swf') || url.pathname.endsWith('/login.swf')
-      || url.pathname.endsWith('/create.swf') || url.pathname.endsWith('/club_penguin.swf')) {
+      || url.pathname.endsWith('/create.swf') || url.pathname.endsWith('/club_penguin.swf')
+      || url.pathname.endsWith('/shell.swf')) {
     event.respondWith(fetch(event.request, {cache: 'no-store'}));
     return;
   }
@@ -52,7 +53,10 @@ self.addEventListener('fetch', event => {
         const refresco = fetch(event.request).then(response => {
           if (response.ok) cache.put(event.request, response.clone());
           return response;
-        }).catch(() => cached);
+        }).catch(error => {
+          if (cached) return cached;
+          throw error;   // sin copia: que el navegador vea el error de red, no una respuesta vacía
+        });
         return cached || refresco;
       })
     );

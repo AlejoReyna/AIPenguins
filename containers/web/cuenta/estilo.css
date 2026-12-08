@@ -1,0 +1,62 @@
+/* Estética del login de Club Penguin: degradado azul radial, etiquetas azul marino, campos blancos
+   rectos, casillas cuadradas y el botón azul brillante en forma de píldora. Sin tarjeta blanca. */
+@import url('https://fonts.googleapis.com/css2?family=Asap:wght@500;600;700&display=swap');
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%}
+html{background:#2258a6}
+body{min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:28px 22px;
+  background:radial-gradient(ellipse 75% 60% at 50% 48%,#4c9ae6 0%,#3a85d6 35%,#2b6ec1 70%,#2258a6 100%) fixed;
+  font-family:'Burbank Small','Asap',system-ui,sans-serif;font-weight:500;color:#0d1f3a}
+main{width:100%;max-width:400px;text-align:center}
+/* El título usa la letra de «Crear una cuenta gratuita»: blanca, peso normal, sin sombra. */
+h1{margin:0 0 18px;font-weight:500;font-size:clamp(30px,8.5vw,38px);color:#fff;letter-spacing:.2px}
+form{display:grid;gap:14px;text-align:left}
+label{display:block;font-size:20px;margin:0 0 5px}
+input[type=text],input[type=password],input[type=email]{width:100%;height:46px;padding:0 12px;font:inherit;font-size:20px;
+  color:#0d1f3a;background:#fff;border:1.5px solid #13325e;border-radius:0;outline:none;-webkit-appearance:none}
+input:focus{box-shadow:0 0 0 3px #ffffff80}
+.check{display:flex;align-items:center;gap:12px;font-size:20px;color:#0d1f3a;cursor:pointer;margin:2px 0}
+.check input{appearance:none;-webkit-appearance:none;width:30px;height:30px;margin:0;flex:none;background:#fff;
+  border:3px solid #163a6c;border-radius:3px;display:grid;place-content:center;cursor:pointer}
+.check input:checked::after{content:'';width:14px;height:8px;border:solid #163a6c;border-width:0 0 4px 4px;transform:translateY(-2px) rotate(-45deg)}
+/* Botón del juego: rectángulo redondeado azul, borde marino por fuera y filo celeste por dentro. */
+.boton{margin:12px auto 0;display:block;width:min(100%,300px);height:74px;border-radius:26px;cursor:pointer;position:relative;
+  font:inherit;font-size:30px;font-weight:500;color:#fff;letter-spacing:.2px;
+  background:linear-gradient(180deg,#67a8ec 0%,#4f8fe0 22%,#2f6cc9 52%,#2559b8 78%,#2a62c2 100%);
+  border:4px solid #183c80;
+  box-shadow:inset 0 0 0 3px #57b8f3,inset 0 -6px 0 2px #2a64c4,inset 0 6px 10px #ffffff40,0 3px 0 #10306b,0 6px 12px #0003;
+  text-shadow:0 1px 1px #0003}
+.boton:active{transform:translateY(2px);box-shadow:inset 0 0 0 3px #57b8f3,inset 0 -6px 0 2px #2a64c4,0 1px 0 #10306b}
+.boton:disabled{filter:saturate(.5);opacity:.8}
+.enlaces{margin-top:26px;display:grid;gap:14px;font-size:21px}
+.enlaces a,.enlace{color:#fff;text-decoration:none}
+.enlaces a:active{opacity:.7}
+.enlaces .pregunta{color:#0d1f3a}
+.ayuda{font-size:15px;color:#d8e8fb;margin:-8px 0 0}
+#estado{min-height:26px;margin:14px 0 0;font-size:18px;color:#fff;text-align:center}
+#estado.error{color:#ffe38a}
+
+/* Color del pingüino: vista previa grande y la paleta del juego. */
+.color{display:grid;gap:10px;justify-items:center;margin:4px 0 6px}
+.color canvas{width:150px;height:auto;filter:drop-shadow(0 6px 8px #0003)}
+.color .nombre{font-size:20px;color:#fff;min-height:26px}
+.paleta{display:grid;grid-template-columns:repeat(5,44px);gap:10px;justify-content:center;padding:0;margin:0;border:0}
+.paleta label{width:44px;height:44px;border-radius:50%;cursor:pointer;display:block;position:relative;
+  box-shadow:inset 0 0 0 2px #0003,0 2px 0 #163a6c}
+.paleta input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.paleta label:has(input:checked){outline:4px solid #fff;outline-offset:2px}
+.paleta label:has(input:focus-visible){outline:4px solid #ffe38a;outline-offset:2px}
+
+/* Página de reglas */
+.enlace-reglas{color:#fff;text-decoration:underline;text-underline-offset:3px}
+.reglas{max-width:560px;text-align:left}
+.reglas h1{text-align:center}
+.reglas .intro{font-size:19px;color:#fff;text-align:center;margin:0 0 22px}
+.regla{background:#ffffff1f;border:2px solid #ffffff40;border-radius:18px;padding:16px 18px;margin:0 0 14px}
+.regla h2{margin:0 0 6px;font-size:23px;font-weight:600;color:#fff}
+.regla p,.regla li{margin:0;font-size:18px;line-height:1.45;color:#0d1f3a}
+.regla ul{margin:6px 0 0;padding-left:22px}
+.regla.grave{background:#ffe38a;border-color:#163a6c}
+.regla.grave h2{color:#0d1f3a}
+.regla.libre h2::after{content:' ✓'}
+.reglas .boton{text-align:center;line-height:66px;text-decoration:none}
