@@ -44,7 +44,8 @@ PATCHES = [
      '      var glaciarBack = !glaciarPhone || com.clubpenguin.login.LocalData.getSavedPlayers().length > 0;\n'
      '      Object(_loc2_).back_btn._visible = glaciarBack;\n'
      '      Object(_loc2_).back_txt._visible = glaciarBack;\n'
-     '      Object(_loc2_).note_mc._visible = !glaciarPhone;'),
+     '      Object(_loc2_).note_mc._visible = !glaciarPhone;\n'
+     '      this.glaciarBrandNewPlayer(_loc2_);'),
     ('      _loc2_.setup(obj);\n      _loc2_.show();',
      '      _loc2_.setup(obj);\n      _loc2_.show();\n'
      '      Object(_loc2_).note_mc._visible = !this.glaciarSkipStart();'),
@@ -55,10 +56,17 @@ START_BANNER_PATCH = (
     '      else\n      {\n         this.showView(this._startScreen);',
     '      else if(this.glaciarSkipStart())\n      {\n         this.glaciarFirstView();\n      }\n'
     '      else\n      {\n         this.showView(this._startScreen);')
+# 2017 client: "Create a free account" goes to the site's own signup page (register.html) instead of
+# create.swf, when the page says so.
+CREATE_ACCOUNT_PATCH = (
+    '   function gotoCreatePenguin()\n   {\n',
+    '   function gotoCreatePenguin()\n   {\n      if(this.glaciarCreateAccount())\n      {\n'
+    '         return undefined;\n      }\n')
+PATCHES_2017 = PATCHES + [CREATE_ACCOUNT_PATCH]
 PATCHES_BY_SOURCE = {
     LOGIN_SHA256: PATCHES[:1] + [START_BANNER_PATCH] + PATCHES[1:],
-    LOGIN_2017_SHA256: PATCHES,
-    SHELL_2017_SHA256: PATCHES,
+    LOGIN_2017_SHA256: PATCHES_2017,
+    SHELL_2017_SHA256: PATCHES_2017,
 }
 
 

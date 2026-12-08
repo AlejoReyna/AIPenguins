@@ -19,6 +19,7 @@
 <link rel="icon" href="/icons/puffle-headphones.webp" type="image/webp">
 <link rel="icon" href="/icons/aipenguins-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="/icons/puffle-headphones.webp">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Asap:wght@500;600&display=swap">
 <title>AIPenguins | by Alexis Reyna</title>
 <style>
   /* El fondo IMITA el borde del SWF: el contenedor desaparece y solo queda el juego. */
@@ -354,6 +355,39 @@
     .bar .language-classic svg{width:20px;height:20px}
     .bar .language-classic select{min-height:18px;height:18px;width:40px;font-size:11px}
   }
+
+  /* Login propio (HTML) encima del formulario «pingüino nuevo» del juego: misma estética que
+     /register.html. El login.swf parcheado (mobile_login.as) recoge nombre y contraseña y los manda
+     con su propio botón; mientras no lo pide, este formulario no aparece y queda el de Flash. */
+  #login-html{position:absolute;inset:0;z-index:4;overflow:auto;-webkit-overflow-scrolling:touch;
+    display:flex;align-items:safe center;justify-content:center;padding:24px 22px;
+    background:radial-gradient(ellipse 75% 60% at 50% 48%,#4c9ae6 0%,#3a85d6 35%,#2b6ec1 70%,#2258a6 100%);
+    font-family:'Burbank Small','Asap',system-ui,sans-serif;font-weight:500;color:#0d1f3a}
+  #login-html[hidden]{display:none}
+  #login-html .lh-caja{width:100%;max-width:400px;text-align:center}
+  #login-html form{display:grid;gap:14px;text-align:left}
+  #login-html label{display:block;font-size:20px;margin:0 0 5px}
+  #login-html input[type=text],#login-html input[type=password]{width:100%;height:46px;padding:0 12px;font:inherit;
+    font-size:20px;color:#0d1f3a;background:#fff;border:1.5px solid #13325e;border-radius:0;outline:none;-webkit-appearance:none;
+    user-select:text;-webkit-user-select:text}
+  #login-html input:focus{box-shadow:0 0 0 3px #ffffff80}
+  #login-html .lh-check{display:flex;align-items:center;gap:12px;font-size:20px;cursor:pointer;margin:2px 0}
+  #login-html .lh-check input{appearance:none;-webkit-appearance:none;width:30px;height:30px;margin:0;flex:none;background:#fff;
+    border:3px solid #163a6c;border-radius:3px;display:grid;place-content:center;cursor:pointer}
+  #login-html .lh-check input:checked::after{content:'';width:14px;height:8px;border:solid #163a6c;border-width:0 0 4px 4px;
+    transform:translateY(-2px) rotate(-45deg)}
+  #login-html .lh-boton{margin:12px auto 0;display:block;width:min(100%,300px);height:74px;border-radius:26px;cursor:pointer;
+    font:inherit;font-size:30px;color:#fff;letter-spacing:.2px;
+    background:linear-gradient(180deg,#67a8ec 0%,#4f8fe0 22%,#2f6cc9 52%,#2559b8 78%,#2a62c2 100%);border:4px solid #183c80;
+    box-shadow:inset 0 0 0 3px #57b8f3,inset 0 -6px 0 2px #2a64c4,inset 0 6px 10px #ffffff40,0 3px 0 #10306b,0 6px 12px #0003;
+    text-shadow:0 1px 1px #0003}
+  #login-html .lh-boton:active{transform:translateY(2px)}
+  #login-html .lh-aviso{min-height:24px;margin:10px 0 0;font-size:17px;color:#ffe38a;text-align:center}
+  #login-html .lh-enlaces{margin-top:18px;display:grid;gap:14px;font-size:21px}
+  #login-html .lh-enlaces a,#login-html .lh-enlaces button{color:#fff;text-decoration:none;background:none;border:0;padding:0;
+    font:inherit;cursor:pointer}
+  #login-html .lh-enlaces span{color:#0d1f3a}
+  #login-html .lh-enlaces [hidden]{display:none}
 </style>
 </head>
 <body>
@@ -456,6 +490,28 @@
 
 <main aria-label="Club Penguin · Glaciar">
   <div id="game"></div>
+  <section id="login-html" hidden aria-labelledby="lh-titulo">
+    <div class="lh-caja">
+      <h2 id="lh-titulo" class="sr">Iniciar sesión</h2>
+      <form id="lh-form" novalidate>
+        <div><label for="lh-nombre">Nombre del pingüino:</label>
+          <input id="lh-nombre" name="username" type="text" autocomplete="username" autocapitalize="none" autocorrect="off"
+                 spellcheck="false" maxlength="12" required></div>
+        <div><label for="lh-pass">Contraseña:</label>
+          <input id="lh-pass" name="password" type="password" autocomplete="current-password" required></div>
+        <label class="lh-check"><input type="checkbox" id="lh-recordarme"> <span>Recordarme en este equipo</span></label>
+        <label class="lh-check"><input type="checkbox" id="lh-recordar-pass"> <span>Recordar mi contraseña</span></label>
+        <button class="lh-boton" type="submit">Iniciar sesión</button>
+        <p class="lh-aviso" id="lh-aviso" role="alert"></p>
+      </form>
+      <nav class="lh-enlaces">
+        <button type="button" id="lh-volver" hidden>Volver</button>
+        <span>¿Todavía no tienes tu pingüino?</span>
+        <a href="/register.html">Crear una cuenta gratuita</a>
+        <a href="/reglas.html">Reglas de AI Penguins</a>
+      </nav>
+    </div>
+  </section>
   <p id="estado" role="status" class="on">Cargando el glaciar…</p>
 </main>
 <div class="pan">
@@ -730,6 +786,119 @@
 
     globalThis.GlaciarMobileCamera = GlaciarMobileCamera;
     globalThis.GlaciarLoginFrame = GlaciarLoginFrame;
+  })();
+</script>
+<script id="login-html-js">
+  // Login propio en HTML sobre el formulario «pingüino nuevo» del juego (ver mobile_login.as).
+  // Estado del juego: el aviso fscommand("glaciarLogin", …). Acción para el juego: take(), que el
+  // shell.swf llama unas veces por segundo mientras ese formulario está en pantalla.
+  (() => {
+    const TEXTOS_EN = {
+      'lh-titulo': 'Log in', 'label[for=lh-nombre]': 'Penguin Name:', 'label[for=lh-pass]': 'Password:',
+      '#lh-recordarme + span': 'Remember me on this computer', '#lh-recordar-pass + span': 'Remember my password',
+      '.lh-boton': 'Log in', '#lh-volver': 'Back', '.lh-enlaces span': "Don't have a penguin?",
+      '.lh-enlaces a[href="/register.html"]': 'Create a free account', '.lh-enlaces a[href="/reglas.html"]': 'AI Penguins Rules',
+    };
+    class GlaciarHtmlLogin {
+      static ESPERA_MS = 30000;  // sin respuesta del juego tras enviar: vuelve el formulario
+
+      // "newplayer" / "newplayer-noback" solos: el formulario a la vista, sin error ni diálogo encima.
+      static parse(raw) {
+        const texto = typeof raw === 'string' ? raw : '';
+        const vista = texto.split(',')[0];
+        return {vista, formulario: /^newplayer(-noback)?$/.test(texto), volver: texto === 'newplayer'};
+      }
+
+      constructor(el, {now = () => Date.now()} = {}) {
+        this.el = el;
+        this.now = now;
+        this.listo = false;       // el juego ya preguntó: sabe recoger el formulario
+        this.pendiente = null;    // acción que el juego todavía no recogió
+        this.enviado = null;      // hora en que el juego recogió el nombre y la contraseña
+        this.crudo = '';
+      }
+
+      static attach(el) {
+        const login = new GlaciarHtmlLogin(el);
+        if (el.english) {
+          for (const [sel, texto] of Object.entries(TEXTOS_EN)) {
+            const nodo = sel.startsWith('lh-') ? document.getElementById(sel) : el.root.querySelector(sel);
+            if (nodo) nodo.textContent = texto;
+          }
+          el.root.setAttribute('lang', 'en');
+        }
+        el.form.addEventListener('submit', evento => { evento.preventDefault(); login.enviar(); });
+        el.back.addEventListener('click', () => login.volver());
+        // «Recordar mi contraseña» incluye recordar el pingüino, como en el juego.
+        el.rememberPassword.addEventListener('change', () => { if (el.rememberPassword.checked) el.remember.checked = true; });
+        el.remember.addEventListener('change', () => { if (!el.remember.checked) el.rememberPassword.checked = false; });
+        return login;
+      }
+
+      aviso(texto) { this.el.notice.textContent = texto; }
+
+      enviar() {
+        const nombre = this.el.name.value.trim();
+        const clave = this.el.password.value;
+        if (!nombre || !clave) {
+          this.aviso(this.el.english ? 'Enter your penguin name and password.' : 'Escribe el nombre de tu pingüino y tu contraseña.');
+          (nombre ? this.el.password : this.el.name).focus();
+          return false;
+        }
+        this.aviso('');
+        this.pendiente = ['login', this.el.remember.checked || this.el.rememberPassword.checked ? 1 : 0,
+                          this.el.rememberPassword.checked ? 1 : 0, nombre, clave].join('\n');
+        this.pintar();
+        return true;
+      }
+
+      volver() {
+        this.pendiente = 'back';
+        this.pintar();
+      }
+
+      // ExternalInterface.call("glaciarTakeLogin"): la acción pendiente, una sola vez, o "".
+      take() {
+        this.listo = true;
+        const accion = this.pendiente || '';
+        this.pendiente = null;
+        if (accion.startsWith('login\n')) {
+          this.enviado = this.now();
+          this.el.password.value = '';
+        } else if (this.enviado !== null && this.now() - this.enviado > GlaciarHtmlLogin.ESPERA_MS) {
+          this.enviado = null;
+          this.aviso(this.el.english ? 'The game did not answer. Try again.' : 'El juego no respondió. Inténtalo de nuevo.');
+        }
+        this.pintar();
+        return accion;
+      }
+
+      // fscommand("glaciarLogin", …)
+      estado(crudo) {
+        this.crudo = typeof crudo === 'string' ? crudo : '';
+        const {vista, formulario} = GlaciarHtmlLogin.parse(this.crudo);
+        // Error, diálogo u otra pantalla: el juego ya contestó al envío.
+        if (!formulario) this.enviado = null;
+        if (vista !== 'newplayer') this.pendiente = null;
+        this.pintar();
+      }
+
+      visible() {
+        return this.listo && this.enviado === null && GlaciarHtmlLogin.parse(this.crudo).formulario;
+      }
+
+      pintar() {
+        const antes = !this.el.root.hidden;
+        const ver = this.visible();
+        this.el.root.hidden = !ver;
+        this.el.back.hidden = !GlaciarHtmlLogin.parse(this.crudo).volver;
+        const boton = this.el.form.querySelector('button[type=submit]');
+        if (boton) boton.disabled = this.pendiente !== null;
+        // Al aparecer (o volver tras un error), el cursor va al primer campo vacío.
+        if (ver && !antes) (this.el.name.value ? this.el.password : this.el.name).focus({preventScroll: true});
+      }
+    }
+    globalThis.GlaciarHtmlLogin = GlaciarHtmlLogin;
   })();
 </script>
 <!-- Ruffle 0.7.1 desde jsDelivr (los mismos archivos, byte a byte, que /ruffle/): el .wasm pesa ~14 MB y
@@ -1009,6 +1178,26 @@
   const esTelefono = () => mqVertical.matches || mqRiel.matches;
   // ExternalInterface.call("glaciarSkipStart") del login: se pregunta cada vez (puede girar).
   window.glaciarSkipStart = () => esTelefono();
+  // Login propio (HTML): tapa el formulario «pingüino nuevo» del juego. El shell.swf parcheado
+  // (mobile_login.as) pregunta unas veces por segundo con ExternalInterface.call("glaciarTakeLogin")
+  // y recibe la acción pendiente una sola vez; el nombre y la contraseña nunca se guardan aquí.
+  // Hasta que el juego pregunta (un shell.swf viejo en caché no lo hace) se ve el formulario de Flash.
+  const loginHtml = GlaciarHtmlLogin.attach({
+    root: document.getElementById('login-html'),
+    form: document.getElementById('lh-form'),
+    name: document.getElementById('lh-nombre'),
+    password: document.getElementById('lh-pass'),
+    remember: document.getElementById('lh-recordarme'),
+    rememberPassword: document.getElementById('lh-recordar-pass'),
+    back: document.getElementById('lh-volver'),
+    notice: document.getElementById('lh-aviso'),
+    english: enIngles,
+  });
+  window.glaciarTakeLogin = () => loginHtml.take();
+  // «Crear una cuenta gratuita» y «Reglas» del juego (también en los pingüinos guardados) llevan a las páginas del sitio.
+  window.glaciarCreateAccount = () => { location.assign('/register.html'); return true; };
+  window.showRules = () => location.assign('/reglas.html');
+
   const pintarLogin = () => {
     const activo = vistaLogin !== null && esTelefono();
     raizDoc.classList.toggle('login-fit', activo);
@@ -1170,6 +1359,7 @@
       player.ruffle().addFSCommandHandler((command, payload) => {
         if (typeof command === 'string' && command.toLowerCase() === 'glaciarlogin') {
           verLogin(GlaciarLoginFrame.parse(payload ?? '', idioma));
+          loginHtml.estado(String(payload ?? ''));
           return true;
         }
         if (typeof command === 'string' && command.toLowerCase() === 'glaciarcamera') {
@@ -1185,6 +1375,7 @@
         if (!camara.handleMessage(command, payload)) return false;
         // El motor ya informa de tu pingüino: el login terminó aunque su último aviso se perdiera.
         if (vistaLogin) verLogin(null);
+        loginHtml.estado('');
         pintarSeguimiento();
         return true;
       });

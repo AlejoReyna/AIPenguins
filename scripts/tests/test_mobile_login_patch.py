@@ -3,6 +3,7 @@ ViewManager only where the pinned login.swf has exactly the code it was written 
 import importlib.util
 from pathlib import Path
 import sys
+import re
 import unittest
 
 CLIENT = Path(__file__).resolve().parents[2] / 'experiments/puffle_sim/client'
@@ -67,9 +68,32 @@ class MobileLoginPatchTests(unittest.TestCase):
         methods = (CLIENT / 'mobile_login.as').read_text(encoding='utf-8')
         for name in ('glaciarSkipStart', 'glaciarFirstView', 'setupGlaciarLoginReport', 'glaciarLoginState'):
             self.assertIn(f'function {name}(', methods)
-        self.assertNotIn('.text', methods)
-        self.assertNotIn('Password', methods)
         self.assertEqual(methods.count('fscommand('), 2)
+        # Text fields are only ever written (the HTML login fills the form, the rules link is renamed),
+        # never read: nothing typed in the game goes back to the page.
+        reads = [line for line in methods.splitlines()
+                 if '.text' in line and not re.match(r'\s*[\w.]+\.text = ', line)]
+        self.assertEqual(reads, [])
+        writes = re.findall(r'(\w+)\.text = ', methods)
+        self.assertEqual(sorted(writes), ['_passwordInputField', '_usernameInputField', 'rules'])
+        report = methods[methods.index('function setupGlaciarLoginReport('):methods.index('function glaciarShown(')]
+        self.assertNotIn('Password', report)
+        self.assertNotIn('Username', report)
+
+    def test_html_login_fills_the_form_and_presses_its_own_button(self):
+        methods = (CLIENT / 'mobile_login.as').read_text(encoding='utf-8')
+        take = methods[methods.index('function glaciarHtmlLogin('):methods.index('function glaciarCheck(')]
+        self.assertIn('ExternalInterface.call("glaciarTakeLogin")', take)
+        self.assertIn('form._loginBtn.onRelease()', take)
+        self.assertNotIn('sendLogin', take)
+        # Polled only while the plain form is on screen, not every frame.
+        self.assertIn('this.ticks % 6 == 0', methods)
+        self.assertIn('state.indexOf(",") == -1', methods)
+
+    def test_2017_create_account_goes_to_the_site(self):
+        patches = build_login.PATCHES_BY_SOURCE[build_login.SHELL_2017_SHA256]
+        self.assertIn(build_login.CREATE_ACCOUNT_PATCH, patches)
+        self.assertNotIn(build_login.CREATE_ACCOUNT_PATCH, build_login.PATCHES_BY_SOURCE[build_login.LOGIN_SHA256])
 
 
 if __name__ == '__main__':
