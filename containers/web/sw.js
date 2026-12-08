@@ -52,7 +52,10 @@ self.addEventListener('fetch', event => {
         const refresco = fetch(event.request).then(response => {
           if (response.ok) cache.put(event.request, response.clone());
           return response;
-        }).catch(() => cached);
+        }).catch(error => {
+          if (cached) return cached;
+          throw error;   // sin copia: que el navegador vea el error de red, no una respuesta vacía
+        });
         return cached || refresco;
       })
     );
