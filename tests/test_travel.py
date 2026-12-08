@@ -114,6 +114,20 @@ class TravelTests(unittest.IsolatedAsyncioTestCase):
         manager.world.member_removed(330, 998)
         self.assertIsNotNone(travel.reserve(peperina, 230))
 
+    async def test_the_only_human_in_the_room_can_take_its_sole_resident_along(self):
+        manager, travel, _now = await self.make(usernames=('lolaritmo', 'titogroove', 'mambo', 'peperina'))
+        peperina = manager.sessions[3]
+        manager.world.member_added(330, record(997))
+        with self.assertRaises(TravelDenied) as wander:
+            travel.reserve(peperina, 230)
+        self.assertEqual(wander.exception.reason, 'minimum')
+        manager.world.member_added(330, record(998))
+        with self.assertRaises(TravelDenied) as crowded:
+            travel.reserve(peperina, 230, 997, 'invitation')
+        self.assertEqual(crowded.exception.reason, 'minimum')  # 998 still needs a host
+        manager.world.member_removed(330, 998)
+        self.assertIsNotNone(travel.reserve(peperina, 230, 997, 'invitation'))
+
     async def test_incoming_reservations_enforce_visitor_cap_with_absent_home_slots(self):
         names = ('lolaritmo', 'titogroove', 'mambo', 'ventisca', 'bolazo', 'avalancha',
                  'dontelon', 'bruno', 'kiki', 'pixel', 'nube')

@@ -215,9 +215,13 @@ class Travel:
         planned = len(self.plan.get(source, []))
         # Keep every planned room observed, even if it currently has no humans.
         minimum = max(1, planned - 1) if planned else 0
-        if physical.get(source, 0) - outgoing.get(source, 0) - 1 < minimum:
+        # A human who asks a bot along takes the audience with them: when nobody else is
+        # left in the room, there is no one for the bot to keep it observed for.
+        escorted = (kind in ('invitation', 'follow') and requester is not None
+                    and all(m.id == requester for m in self.world.humans_in(source)))
+        if not escorted and physical.get(source, 0) - outgoing.get(source, 0) - 1 < minimum:
             raise TravelDenied('minimum')
-        if planned == 1 and self.world.has_humans(source) and session.bot.room == source:
+        if not escorted and planned == 1 and self.world.has_humans(source) and session.bot.room == source:
             raise TravelDenied('minimum')
         # Visitors cannot consume the slots reserved for absent residents' return.
         residents = self.plan.get(target, [])
