@@ -92,13 +92,54 @@ variable "bots_blocklist_config_map" {
   default     = null
 }
 
-resource "kubernetes_config_map_v1" "bots_cast" {
-  count = var.bots_enabled && var.bots_cast_enabled ? 1 : 0
-  metadata {
-    name      = "bots-cast"
-    namespace = local.game_namespace
-  }
-  data = { for name in fileset("${path.module}/../../containers/bots/cast", "*.json") :
+locals {
+  # With the party on, four of the five fiesta* guests stay offline until a /party scene asks for
+  # them (files/start-with-party.py, started from the cast volume by the bots Deployment). The
+  # script lives in the cast ConfigMap so it ships without rebuilding the bots image.
+  bots_party_on_demand = var.party_enabled && var.bots_cast_enabled
+  bots_cast_name       = local.bots_party_on_demand ? "bots-cast-party-on-demand" : "bots-cast"
+  bots_party_launcher  = "/etc/bots-cast/start-with-party.py"
+  bots_public_bench = toset([
+    "avalancha.json", "bolazo.json", "bruma.json", "copito.json", "lolaritmo.json",
+    "mimi.json", "nevado.json", "nube.json", "pixel.json", "sombra.json",
+    "titogroove.json", "tormenta.json", "ventisca.json",
+  ])
+  bots_cast_cards = {
+    for name in fileset("${path.module}/../../containers/bots/cast", "*.json") :
     name => file("${path.module}/../../containers/bots/cast/${name}")
   }
+}
+
+# The cast ConfigMap was "bots-cast" (address kubernetes_config_map_v1.bots_cast). The cluster was
+# switched by hand to "bots-cast-party-on-demand" on 2026-12-08, so Terraform forgets the old
+# object without deleting it (unused now: delete it by hand after this applies) and imports the
+# live one under a new address. With the party off the name goes back to "bots-cast", which then
+# has to be imported too if the old object still exists.
+removed {
+  from = kubernetes_config_map_v1.bots_cast
+  lifecycle { destroy = false }
+}
+
+import {
+  for_each = var.bots_enabled && local.bots_party_on_demand ? toset([0]) : toset([])
+  to       = kubernetes_config_map_v1.bots_cast_live[each.value]
+  id       = "clubpenguin/bots-cast-party-on-demand"
+}
+
+resource "kubernetes_config_map_v1" "bots_cast_live" {
+  count = var.bots_enabled && var.bots_cast_enabled ? 1 : 0
+  metadata {
+    name      = local.bots_cast_name
+    namespace = local.game_namespace
+  }
+  data = merge(
+    local.bots_cast_cards,
+    # Keep the checked-in cast available for local play and tests. The live public cards
+    # have the same JSON as the base cards with an enabled flag just before the closing brace.
+    local.bots_party_on_demand ? {
+      for name in local.bots_public_bench :
+      name => "${trimsuffix(local.bots_cast_cards[name], "\n}\n")},\n  \"enabled\": false\n}\n"
+    } : {},
+    local.bots_party_on_demand ? { "start-with-party.py" = file("${path.module}/files/start-with-party.py") } : {},
+  )
 }
