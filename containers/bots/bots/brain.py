@@ -10,7 +10,7 @@ import random
 import re
 from dataclasses import dataclass
 
-from . import actions, as2, safety, spend, text
+from . import actions, as2, orders, safety, spend, text
 from .provider import ProviderError, SimulatedProvider
 
 GLOBAL_RULES = (
@@ -136,6 +136,8 @@ class Brain:
             turn['ya_respondieron'] = [{'nombre': name[:30], 'dijo': line} for name, line in heard]
             turn['instruccion_de_grupo'] = ('Otros pinguinos ya contestaron. Responde con tu propia voz '
                                             'y algo distinto; puedes reaccionar a lo que dijeron.')
+        if not greeting and orders.takes_orders(self.bot) and orders.places_order(message):
+            turn['instruccion_del_puesto'] = orders.ORDER_INSTRUCTION
         if greeting and getattr(self.bot, 'greeter', False):
             turn['instruccion_del_puesto'] = ('Acabas de acercarte a quien entro. Saluda en tu personaje y '
                                               'hazle una pregunta corta sobre lo que quiere pedir.')
