@@ -322,3 +322,12 @@ class TravelTests(unittest.IsolatedAsyncioTestCase):
         bolazo.send_snowball.assert_awaited_once_with(400, 240)
         bolazo.send_move.assert_not_awaited()
         self.assertEqual(manager.provider.calls, 0)
+
+
+class EnglishRequestTest(unittest.TestCase):
+    def test_english_follow_requests_are_detected(self):
+        from bots.travel import english_request
+        self.assertTrue(english_request('Paco Pregon, follow me!'))
+        self.assertTrue(english_request('Juanito, come with me to the Book Room!'))
+        self.assertFalse(english_request('Paco, sigueme!'))
+        self.assertFalse(english_request('vamos a la pizzeria'))

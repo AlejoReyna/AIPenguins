@@ -22,6 +22,23 @@ ROOM_ALIASES = {100: ('pueblo',), 110: ('cafeteria', 'cafe'), 111: ('biblioteca'
                 340: ('teatro',), 800: ('muelle',), 801: ('fuertes de nieve',), 802: ('estadio',)}
 
 
+ROOM_NAMES_EN = {
+    100: 'Town Center', 110: 'Coffee Shop', 111: 'Book Room', 120: 'Night Club',
+    121: 'Lounge', 230: 'Ski Hill', 300: 'The Plaza', 310: 'Pet Shop',
+    320: 'The Dojo', 330: 'Pizza Parlor', 340: 'The Stage', 800: 'The Dock',
+    801: 'Snow Forts', 802: 'Ice Rink',
+}
+
+ENGLISH_REQUEST = re.compile(
+    r"\b(?:follow me|come with me|tag along|let'?s go|come to|take me|join me|with me|"
+    r"the (?:dock|plaza|stage|mall|dojo|town|coffee|night club|book room|pizza|ice rink|ski hill))\b")
+
+
+def english_request(message):
+    """True when a travel request reads as English, so the bot answers in English."""
+    return bool(ENGLISH_REQUEST.search(text.fold(str(message))))
+
+
 def invitation(message, catalog):
     folded = text.fold(message)
     if re.search(r'\b(?:no|nunca)\b', folded):

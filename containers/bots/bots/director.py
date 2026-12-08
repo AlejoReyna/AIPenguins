@@ -696,7 +696,7 @@ class Director:
         session = turn.sessions[0]
         brain = self.brains[session.index]
         if self.travel and turn.kind == 'reply':
-            from .travel import invitation, TravelDenied, ROOM_ALIASES
+            from .travel import invitation, TravelDenied, ROOM_ALIASES, ROOM_NAMES_EN, english_request
             action = invitation(turn.message, self.config.catalog)
             if action and str(action).startswith('igloo:') and self._named(turn.message) is session:
                 whose = 'mine' if action == 'igloo:mine' else 'yours'
@@ -705,11 +705,19 @@ class Director:
             if action and self._named(turn.message) is session:
                 try:
                     ticket = self.travel.offer(session, action, turn.sender)
-                    destination = ROOM_ALIASES.get(ticket.target, ('otra sala',))[0] if ticket else None
-                    line = f'Intentare ir a {destination} contigo.' if ticket else 'Te sigo un ratito, si hay sitio.'
+                    english = english_request(turn.message)
+                    if english:
+                        destination = ROOM_NAMES_EN.get(ticket.target, 'another room') if ticket else None
+                        line = (f'I will try to go to {destination} with you.' if ticket
+                                else 'Sure, I will follow you for a bit.')
+                    else:
+                        destination = ROOM_ALIASES.get(ticket.target, ('otra sala',))[0] if ticket else None
+                        line = f'Intentare ir a {destination} contigo.' if ticket else 'Te sigo un ratito, si hay sitio.'
                 except TravelDenied as error:
                     await session.metrics.travel_denied(error.reason)
-                    ticket, line = None, 'Ahora me quedo aqui para cuidar mi puesto.'
+                    ticket = None
+                    line = ('I need to stay at my post for now.' if english_request(turn.message)
+                            else 'Ahora me quedo aqui para cuidar mi puesto.')
                 answer = await brain.safe(line)
                 try:
                     await self._type(session, answer.say, started)
@@ -768,13 +776,16 @@ class Director:
                 if answer.action is not None and answer.action not in actions.BODY_ACTIONS:
                     answer = replace(answer, action=None)
             if self.travel and isinstance(answer.action, str) and (answer.action == 'follow' or answer.action.startswith('go:')):
-                from .travel import TravelDenied
+                from .travel import TravelDenied, english_request
+                english = english_request(turn.message)
                 try:
                     travel_ticket = self.travel.offer(session, answer.action, turn.sender)
-                    answer = await brain.safe('Intentare acompanarte, si hay sitio.')
+                    answer = await brain.safe('Sure, I will follow you for a bit.' if english
+                                              else 'Intentare acompanarte, si hay sitio.')
                 except TravelDenied as error:
                     await session.metrics.travel_denied(error.reason)
-                    answer = await brain.safe('Ahora me quedo aqui para cuidar mi puesto.')
+                    answer = await brain.safe('I need to stay at my post for now.' if english
+                                              else 'Ahora me quedo aqui para cuidar mi puesto.')
             if turn.sender is not None and answer.say and not chorus:
                 await self._step_closer(session, turn.room, turn.sender)  # one walker, not a crowd
             await self._type(session, answer.say, started)
