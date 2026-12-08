@@ -92,13 +92,41 @@ variable "bots_blocklist_config_map" {
   default     = null
 }
 
-resource "kubernetes_config_map_v1" "bots_cast" {
+locals {
+  # With the party on, four of the five fiesta* guests stay offline until a /party scene asks for
+  # them (files/start-with-party.py, started from the cast volume by the bots Deployment). The
+  # script lives in the cast ConfigMap so it ships without rebuilding the bots image.
+  bots_party_on_demand = var.party_enabled && var.bots_cast_enabled
+  bots_cast_name       = local.bots_party_on_demand ? "bots-cast-party-on-demand" : "bots-cast"
+  bots_party_launcher  = "/etc/bots-cast/start-with-party.py"
+}
+
+# The cast ConfigMap was "bots-cast" (address kubernetes_config_map_v1.bots_cast). The cluster was
+# switched by hand to "bots-cast-party-on-demand" on 2026-12-08, so Terraform forgets the old
+# object without deleting it (unused now: delete it by hand after this applies) and imports the
+# live one under a new address. With the party off the name goes back to "bots-cast", which then
+# has to be imported too if the old object still exists.
+removed {
+  from = kubernetes_config_map_v1.bots_cast
+  lifecycle { destroy = false }
+}
+
+import {
+  for_each = var.bots_enabled && local.bots_party_on_demand ? toset([0]) : toset([])
+  to       = kubernetes_config_map_v1.bots_cast_live[each.value]
+  id       = "clubpenguin/bots-cast-party-on-demand"
+}
+
+resource "kubernetes_config_map_v1" "bots_cast_live" {
   count = var.bots_enabled && var.bots_cast_enabled ? 1 : 0
   metadata {
-    name      = "bots-cast"
+    name      = local.bots_cast_name
     namespace = local.game_namespace
   }
-  data = { for name in fileset("${path.module}/../../containers/bots/cast", "*.json") :
-    name => file("${path.module}/../../containers/bots/cast/${name}")
-  }
+  data = merge(
+    { for name in fileset("${path.module}/../../containers/bots/cast", "*.json") :
+      name => file("${path.module}/../../containers/bots/cast/${name}")
+    },
+    local.bots_party_on_demand ? { "start-with-party.py" = file("${path.module}/files/start-with-party.py") } : {},
+  )
 }

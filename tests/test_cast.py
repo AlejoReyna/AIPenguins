@@ -42,13 +42,14 @@ class CastTests(unittest.TestCase):
         self.assertEqual(len(second.cast_unmatched), 26)
 
     def test_card_joins_only_its_credentials(self):
-        document = {'bots': [{'username': 'lolaritmo', 'password': 'synthetic-only'}]}
+        # lolaritmo is benched ("enabled": false) since the 2026-12-08 public cast; mambo shares her room.
+        document = {'bots': [{'username': 'mambo', 'password': 'synthetic-only'}]}
         config = build_config(document, {'BOTS_CAST_DIR': str(CARDS)})
         bot = config.bots[0]
-        self.assertEqual((bot.nickname, bot.room), ('Lola Ritmo', 120))
+        self.assertEqual((bot.nickname, bot.room), ('Mambo', 120))
         self.assertEqual(bot.password, 'synthetic-only')
         self.assertIsNotNone(bot.card)
-        self.assertIn('competitiva', bot.personality)
+        self.assertIn('veterano', bot.personality)
         self.assertTrue(config.catalog.require(120).allows(*bot.spawn))
 
     def test_no_card_preserves_stationary_anchor_walk_and_personality(self):

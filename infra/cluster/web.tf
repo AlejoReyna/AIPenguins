@@ -91,6 +91,25 @@ resource "kubernetes_network_policy_v1" "web_to_prometheus" {
   }
 }
 
+# Startup wrapper for the web container's nginx. The name carries "-v2" because that is the
+# object the cluster was switched to by hand on 2026-12-08; the import adopts it. The earlier
+# "web-cache-startup" ConfigMap is unused and unmanaged: delete it by hand after this applies.
+# No checksum annotation (yet): editing files/start-nginx.sh needs a rollout restart of web.
+import {
+  for_each = var.web_enabled ? toset([0]) : toset([])
+  to       = kubernetes_config_map_v1.web_cache_startup[each.value]
+  id       = "clubpenguin/web-cache-startup-v2"
+}
+
+resource "kubernetes_config_map_v1" "web_cache_startup" {
+  count = var.web_enabled ? 1 : 0
+  metadata {
+    name      = "web-cache-startup-v2"
+    namespace = local.game_namespace
+  }
+  data = { "start-nginx.sh" = file("${path.module}/files/start-nginx.sh") }
+}
+
 resource "kubernetes_deployment_v1" "web" {
   count = var.web_enabled ? 1 : 0
   metadata {
@@ -108,6 +127,9 @@ resource "kubernetes_deployment_v1" "web" {
         container {
           name  = "web"
           image = "${local.registry}/web:${coalesce(var.web_image_tag, var.image_tag)}"
+          # Wraps the image's nginx: content-hashed cache rules for the four game SWFs and the
+          # build hashes inlined into index.html (files/start-nginx.sh). Falls back to stock nginx.
+          command = ["/bin/sh", "/opt/web-cache/start-nginx.sh"]
           port { container_port = 8080 }
           resources {
             requests = { cpu = "25m", memory = "32Mi" }
@@ -123,6 +145,15 @@ resource "kubernetes_deployment_v1" "web" {
               port = 8080
             }
           }
+          volume_mount {
+            name       = "cache-startup"
+            mount_path = "/opt/web-cache"
+            read_only  = true
+          }
+        }
+        volume {
+          name = "cache-startup"
+          config_map { name = kubernetes_config_map_v1.web_cache_startup[0].metadata[0].name }
         }
         container {
           name  = "panel-summary"
