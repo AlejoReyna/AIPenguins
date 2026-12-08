@@ -194,10 +194,6 @@ jobs:
         run: |
           set -euo pipefail
           case "$TF_VAR_bots_provider_mode" in api|simulated) ;; *) exit 1 ;; esac
-      - name: Verify the Pi and the active bot provider
-        run: |
-          python3 scripts/deploy.py preflight --rollout
-          python3 scripts/github_deploy_guard.py
       - name: Read the tested release manifest
         env:
           RELEASE_MANIFEST: ${{ needs.publish.outputs.manifest }}
@@ -205,6 +201,10 @@ jobs:
           set -euo pipefail
           umask 077
           jq -e --arg commit "$GITHUB_SHA" 'select(.commit == $commit)' <<< "$RELEASE_MANIFEST" > "$MANIFEST_FILE"
+      - name: Verify the Pi and the active bot provider
+        run: |
+          python3 scripts/deploy.py preflight --rollout --manifest "$MANIFEST_FILE"
+          python3 scripts/github_deploy_guard.py
       - name: Verify that every release image is public
         run: python3 scripts/release.py verify-public --manifest "$MANIFEST_FILE"
       - name: Plan and gate image updates
@@ -213,7 +213,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
-          python3 scripts/deploy.py preflight --rollout
+          python3 scripts/deploy.py preflight --rollout --manifest "$MANIFEST_FILE"
           python3 scripts/github_deploy_guard.py
           plan_sha="$(python3 -c 'import json,os,sys; sys.path.insert(0,"scripts"); import lablib; p=lablib.RunDir(run_id=os.environ["PLAN_RUN_ID"],create=False).sub("evidence")/"plan-summary.json"; print(json.loads(p.read_text())["plan_sha256"])')"
           caffeinate -is python3 scripts/deploy.py apply --expect-sha256 "$plan_sha" --backup auto --expect "$PLAN_EXPECT"
