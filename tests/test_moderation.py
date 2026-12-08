@@ -82,7 +82,6 @@ class FakeDb:
         self.statements = []
 
     def text(self, sql):
-        db = self
 
         class Clause:
             def __init__(self, params=None):
