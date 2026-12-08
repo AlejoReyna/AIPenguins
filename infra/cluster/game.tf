@@ -48,10 +48,12 @@ locals {
   runtime_image  = "${local.registry}/runtime:${coalesce(var.runtime_image_tag, var.image_tag)}"
   database_image = "${local.registry}/database:${coalesce(var.database_image_tag, var.image_tag)}"
   runtimes = var.game_enabled ? {
-    login    = { mode = "login", port = 6112, cpu = "250m", memory = "384Mi", node_port = 30612 }
-    glaciar  = { mode = "world", port = 9876, cpu = "750m", memory = "768Mi", node_port = 30976 }
-    dash     = { mode = "dash", port = 3000, cpu = "500m", memory = "512Mi", node_port = 0 }
-    exporter = { mode = "exporter", port = 9101, cpu = "100m", memory = "128Mi", node_port = 0 }
+    # login rolls (surge 1, unavailable 0) so a release keeps a ready login pod; the others keep
+    # Recreate. login's rollout strategy and 1 CPU limit match what was set live on 2026-12-08.
+    login    = { mode = "login", port = 6112, cpu = "1", memory = "384Mi", node_port = 30612, rolling = true }
+    glaciar  = { mode = "world", port = 9876, cpu = "750m", memory = "768Mi", node_port = 30976, rolling = false }
+    dash     = { mode = "dash", port = 3000, cpu = "500m", memory = "512Mi", node_port = 0, rolling = false }
+    exporter = { mode = "exporter", port = 9101, cpu = "100m", memory = "128Mi", node_port = 0, rolling = false }
   } : {}
 }
 
@@ -230,7 +232,16 @@ resource "kubernetes_deployment_v1" "runtime" {
   }
   spec {
     replicas = 1
-    strategy { type = "Recreate" }
+    strategy {
+      type = each.value.rolling ? "RollingUpdate" : "Recreate"
+      dynamic "rolling_update" {
+        for_each = each.value.rolling ? [1] : []
+        content {
+          max_surge       = "1"
+          max_unavailable = "0"
+        }
+      }
+    }
     selector { match_labels = { app = each.key } }
     template {
       metadata {

@@ -123,7 +123,7 @@ resource "kubernetes_deployment_v1" "bots" {
           "prometheus.io/scrape" = "true"
           "prometheus.io/port"   = "9102"
           }, var.bots_cast_enabled ? {
-          "checksum/cast" = sha256(jsonencode(kubernetes_config_map_v1.bots_cast[0].data))
+          "checksum/cast" = sha256(jsonencode(kubernetes_config_map_v1.bots_cast_live[0].data))
         } : {})
       }
       spec {
@@ -143,6 +143,10 @@ resource "kubernetes_deployment_v1" "bots" {
         container {
           name  = "bots"
           image = "${local.registry}/bots:${var.bots_image_tag}"
+          # Same argv the cluster was given by hand (see bots_party_on_demand in bots-settings.tf).
+          command = local.bots_party_on_demand ? [
+            "python", "-c", "import runpy; runpy.run_path(\"${local.bots_party_launcher}\", run_name=\"__main__\")",
+          ] : null
           port {
             name           = "metrics"
             container_port = 9102
@@ -289,7 +293,7 @@ resource "kubernetes_deployment_v1" "bots" {
           for_each = var.bots_cast_enabled ? [1] : []
           content {
             name = "cast"
-            config_map { name = kubernetes_config_map_v1.bots_cast[0].metadata[0].name }
+            config_map { name = kubernetes_config_map_v1.bots_cast_live[0].metadata[0].name }
           }
         }
         dynamic "volume" {

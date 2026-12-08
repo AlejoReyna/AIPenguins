@@ -140,6 +140,47 @@ class RollbackScopeTests(unittest.TestCase):
         self.assertEqual(plan_gate.classify([item], expect='images-only')['blocked'], [])
 
 
+class LiveConfigMapAdoptionTests(unittest.TestCase):
+    def plan(self):
+        old = {'metadata': [{'name': 'bots-cast', 'namespace': 'clubpenguin'}]}
+        changes = [resource(plan_gate.LIVE_CAST_PREVIOUS, ['forget'], old, {})]
+        for address, identifier in plan_gate.LIVE_ADOPTIONS.items():
+            namespace, name = identifier.split('/')
+            existing = {'metadata': [{'name': name, 'namespace': namespace}], 'data': {}}
+            adoption = resource(address, ['no-op'], existing, existing)
+            adoption['change']['importing'] = {'id': identifier}
+            changes.append(adoption)
+        bots = deployment(plan_gate.BOTS_DEPLOYMENT, 'bots-old', 'bots-new', 'bots')
+        for version, checksum in zip(('before', 'after'), plan_gate.CAST_CHECKSUM_CHANGE):
+            bots['change'][version]['spec'][0]['template'][0]['metadata'] = [
+                {'annotations': {'checksum/cast': checksum}},
+            ]
+        return [*changes, bots]
+
+    def test_exact_state_only_adoption_and_reviewed_checksum_are_allowed(self):
+        _, verdict = gate(self.plan(), expect='images-only')
+        self.assertEqual(verdict['blocked'], [])
+
+    def test_missing_or_modified_import_and_unexpected_pod_changes_are_blocked(self):
+        plan = self.plan()
+        self.assertTrue(gate(plan[1:], expect='images-only')[1]['blocked'])
+        self.assertTrue(gate(plan[:-2] + plan[-1:], expect='images-only')[1]['blocked'])
+        plan[1]['change']['actions'] = ['update']
+        self.assertTrue(gate(plan, expect='images-only')[1]['blocked'])
+        plan = self.plan()
+        plan[-1]['change']['after']['spec'][0]['template'][0]['spec'][0]['service_account_name'] = 'other'
+        self.assertTrue(gate(plan, expect='images-only')[1]['blocked'])
+
+    def test_another_checksum_or_import_target_is_blocked(self):
+        plan = self.plan()
+        plan[-1]['change']['after']['spec'][0]['template'][0]['metadata'][0]['annotations'][
+            'checksum/cast'] = 'unreviewed'
+        self.assertTrue(gate(plan, expect='images-only')[1]['blocked'])
+        plan = self.plan()
+        plan[1]['change']['importing']['id'] = 'clubpenguin/unrelated'
+        self.assertTrue(gate(plan, expect='images-only')[1]['blocked'])
+
+
 class RegistryMigrationTests(unittest.TestCase):
     def test_migration_allows_only_the_planned_secret_and_play_url_changes(self):
         secret = resource('kubernetes_secret_v1.registry[0]', ['update'],
