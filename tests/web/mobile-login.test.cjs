@@ -149,3 +149,10 @@ test('the page wires the patched login: banner skip on phones, framing, hash-pin
   assert.match(html, /active: \(\) => mqVertical\.matches && !encuadreCompleto && vistaLogin === null/);
   assert.match(html, /zoomBoton\.disabled = activo;/);
 });
+
+test('the page pins the patched shell.swf too: on the 2017 client its login classes are the ones that run', () => {
+  assert.match(html, /if \(build\['shell\.swf'\]\)/);
+  assert.match(html, /\/media\/play\/v2\/client\/shell\.swf\?v=' \+ encodeURIComponent\(build\['shell\.swf'\]\)/);
+  const sw = readFileSync(resolve(__dirname, '../../containers/web/sw.js'), 'utf8');
+  assert.match(sw, /endsWith\('\/shell\.swf'\)/);
+});

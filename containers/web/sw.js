@@ -39,7 +39,8 @@ self.addEventListener('fetch', event => {
   // login must match the page that frames it on phones (an old cached copy shows the banner again).
   // create.swf must match too: an old copy still shows the parent-email screen after Continuar.
   if (url.pathname.endsWith('/engine.swf') || url.pathname.endsWith('/login.swf')
-      || url.pathname.endsWith('/create.swf') || url.pathname.endsWith('/club_penguin.swf')) {
+      || url.pathname.endsWith('/create.swf') || url.pathname.endsWith('/club_penguin.swf')
+      || url.pathname.endsWith('/shell.swf')) {
     event.respondWith(fetch(event.request, {cache: 'no-store'}));
     return;
   }

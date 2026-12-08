@@ -1146,6 +1146,14 @@
           location.origin + '/media/play/v2/client/login.swf?v=' + encodeURIComponent(build['login.swf'])
         ]);
       }
+      // En el cliente 2017 las clases del login viven también en shell.swf y son las que corren: el
+      // parche del teléfono va ahí, y el hash evita que un teléfono use un shell.swf viejo en caché.
+      if (build['shell.swf']) {
+        window.RufflePlayer.config.urlRewriteRules.unshift([
+          /^(?:.*\/)?shell\.swf(?:\?.*)?$/,
+          location.origin + '/media/play/v2/client/shell.swf?v=' + encodeURIComponent(build['shell.swf'])
+        ]);
+      }
       // Continuar en la contraseña vuelve al login; el hash evita un create.swf viejo en caché.
       if (build['create.swf']) {
         window.RufflePlayer.config.urlRewriteRules.unshift([

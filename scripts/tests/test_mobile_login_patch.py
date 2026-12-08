@@ -48,7 +48,12 @@ class MobileLoginPatchTests(unittest.TestCase):
 
     def test_every_pinned_source_has_a_patch_list(self):
         self.assertEqual(set(build_login.PATCHES_BY_SOURCE),
-                         {build_login.LOGIN_SHA256, build_login.LOGIN_2017_SHA256})
+                         {build_login.LOGIN_SHA256, build_login.LOGIN_2017_SHA256, build_login.SHELL_2017_SHA256})
+
+    def test_2017_shell_gets_the_same_patch_as_the_2017_login(self):
+        # shell.swf defines the login classes before login.swf loads; AS2 keeps the first definition,
+        # so on the live client the shell's ViewManager is the one that must report the views.
+        self.assertEqual(build_login.PATCHES_BY_SOURCE[build_login.SHELL_2017_SHA256], CLIENT_2017)
 
     def test_refuses_a_different_login_swf(self):
         missing = ORIGINAL.replace('this.showView(this._startScreen);', 'this.showStart();')
