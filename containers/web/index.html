@@ -732,7 +732,13 @@
     globalThis.GlaciarLoginFrame = GlaciarLoginFrame;
   })();
 </script>
-<script src="/ruffle/ruffle.js" defer></script>
+<!-- Ruffle 0.7.1 desde jsDelivr (los mismos archivos, byte a byte, que /ruffle/): el .wasm pesa ~14 MB y
+     Cloudflare no lo guarda en caché, así que desde el Pi bajaba a ~350 KB/s y en datos móviles iOS cortaba la
+     descarga («failed to load the required .wasm»). Si el CDN no responde, se usa la copia local. -->
+<script src="https://cdn.jsdelivr.net/npm/@ruffle-rs/ruffle@0.7.1/ruffle.js"
+        integrity="sha384-6NrmfJx+zTZZPW41eipMGvyVrfvsDKenrh0v/YJ+nJq0WzzLvOHX6GCcQQ1GbIic"
+        crossorigin="anonymous" defer
+        onerror="var s=document.createElement('script');s.src='/ruffle/ruffle.js';document.head.appendChild(s)"></script>
 <script>
   // Spotify solo acepta 127.0.0.1 (no «localhost») y la cookie del puffle vive en ese origen.
   if (location.hostname === 'localhost') location.replace(location.href.replace('//localhost', '//127.0.0.1'));
