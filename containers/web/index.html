@@ -139,7 +139,6 @@
   .chip-ico{flex:none;width:22px;height:16px;border:2px solid #fff;border-radius:4px}
   .chip button{flex:none;width:36px;height:36px;border:0;border-radius:50%;background:transparent;color:#fff;font:400 22px/1 system-ui;cursor:pointer}
   .chip button:hover{background:#ffffff26}
-  .pan{display:none}
 
   /* Panel de infraestructura: lateral oscuro. En escritorio reserva su ancho (main y .bar se
      comprimen hacia la izquierda y Ruffle se reescala sin recargar); en pantallas estrechas es
@@ -230,14 +229,13 @@
   #dlg-panel .dlg-pie{width:100%;box-sizing:border-box}
 
   /* Vertical: el juego llena SIEMPRE el alto sobre los controles inferiores (760×480, sin deformar)
-     y la cámara sigue a tu pingüino; el deslizador mira hacia los lados. «Ver el juego completo» es
+     y la cámara sigue a tu pingüino. «Ver el juego completo» es
      un vistazo temporal: al recargar vuelve a llenar el alto. Los paneles son hojas superpuestas,
      sin reservar una zona vacía. Coincide con mqVertical. */
   @media(orientation:portrait) and (max-width:900px){
-    :root{--bar-h:calc(64px + env(safe-area-inset-bottom));--pan-h:30px}
-    :root.fit-game{--pan-h:0px}
+    :root{--bar-h:calc(64px + env(safe-area-inset-bottom))}
     /* Instalada (barra de estado translúcida), el HUD superior no queda bajo la hora ni el notch. */
-    main{top:env(safe-area-inset-top);left:0;right:0;bottom:calc(var(--bar-h) + var(--pan-h));height:auto;
+    main{top:env(safe-area-inset-top);left:0;right:0;bottom:var(--bar-h);height:auto;
          align-items:center;justify-content:flex-start;transition:none}
     #estado{top:12px}
     #game{width:max(100cqw,158.333333cqh);height:100cqh;max-height:none;
@@ -262,23 +260,14 @@
     .bar #zoom .zoom-plus{display:none}
     .fit-game .bar #zoom .zoom-plus{display:block}
     .bar [aria-expanded="true"]{background:#06447f;box-shadow:inset 0 0 0 2px #ffffff8c}
-    .pan{display:flex;align-items:center;gap:8px;position:fixed;z-index:30;bottom:var(--bar-h);left:0;right:0;width:100%;height:var(--pan-h);
-         margin:0;padding:0 12px;background:#086aa8}
-    .pan input{flex:1;min-width:0;height:100%;margin:0;accent-color:#fff;cursor:ew-resize}
-    .pan button{display:grid;place-items:center;flex:none;width:44px;height:28px;padding:0;border:0;border-radius:6px;
-                background:#fff;color:#0758a5;cursor:pointer}
-    /* Atenuado mientras la cámara ya te sigue; se enciende cuando miras hacia un lado. */
-    .pan button:disabled{background:transparent;color:#fff;opacity:.45;cursor:default}
-    .pan :focus-visible{outline:2px solid #fff;outline-offset:2px}
-    .fit-game .pan{display:none}
-    .chip{bottom:calc(var(--bar-h) + var(--pan-h) + 12px)}
+    .chip{bottom:calc(var(--bar-h) + 12px)}
     .globo{position:fixed;z-index:40;left:8px!important;right:8px;top:auto!important;width:auto;
-           bottom:calc(var(--bar-h) + var(--pan-h) + 8px);
-           max-height:calc(100dvh - var(--bar-h) - var(--pan-h) - 24px - env(safe-area-inset-top));overflow:auto}
+           bottom:calc(var(--bar-h) + 8px);
+           max-height:calc(100dvh - var(--bar-h) - 24px - env(safe-area-inset-top));overflow:auto}
     .globo::before{display:none}
-    .infra{top:auto;left:8px;right:8px;bottom:calc(var(--bar-h) + var(--pan-h) + 8px);width:auto;
-           height:min(70dvh,42rem);max-height:calc(100dvh - var(--bar-h) - var(--pan-h) - 24px - env(safe-area-inset-top));
-           border:1px solid #2a2a31;border-radius:18px;padding-top:0;transform:translateY(calc(100% + var(--bar-h) + var(--pan-h) + 8px))}
+    .infra{top:auto;left:8px;right:8px;bottom:calc(var(--bar-h) + 8px);width:auto;
+           height:min(70dvh,42rem);max-height:calc(100dvh - var(--bar-h) - 24px - env(safe-area-inset-top));
+           border:1px solid #2a2a31;border-radius:18px;padding-top:0;transform:translateY(calc(100% + var(--bar-h) + 8px))}
   }
 
   /* ===== Móvil HORIZONTAL (poca altura): la barra pasa a un riel lateral y el juego usa TODA la altura.
@@ -303,9 +292,8 @@
 
   /* Teléfono en el login (vertical u horizontal): el login.swf parcheado informa qué vista se ve y
      el escenario entero se escala y coloca (px calculados en JS) para que esa vista quepa completa;
-     lo que sobra es el azul del borde del SWF. Sin deslizador ni «juego completo»: no hay nada que
+     lo que sobra es el azul del borde del SWF. Sin «juego completo»: no hay nada que
      mirar a los lados. Solo se activa con mqVertical o mqRiel. */
-  :root.login-fit{--pan-h:0px}
   .login-fit main{display:block}
   .login-fit #game{position:absolute;left:0;top:0;width:var(--fit-w);height:auto;max-height:none;
                    transform:translate(var(--fit-x),var(--fit-y));
@@ -314,7 +302,6 @@
                    mask-image:linear-gradient(#0000,#000 4%,#000 96%,#0000)}
   /* El marco blanco inferior del SWF asoma ~5 px sobre el recorte normal; aquí se ve el borde: recortar más. */
   .login-fit ruffle-player{clip-path:inset(1.25% .789474% 1.6% .789474%)}
-  .login-fit .pan{display:none}
   .login-fit .bar #zoom:disabled{opacity:.45;cursor:default}
   @media(prefers-reduced-motion:reduce){
     .infra,html.infra-abierto #infra-panel,html.dlg-abierto #dlg-panel,main,.bar{transition:none!important}
@@ -514,12 +501,6 @@
   </section>
   <p id="estado" role="status" class="on">Cargando el glaciar…</p>
 </main>
-<div class="pan">
-  <input id="pan" type="range" min="0" max="100" value="50" aria-label="Mover la vista de lado a lado" title="Mover la vista de lado a lado">
-  <button id="camera-follow" type="button" aria-label="Volver a mi pingüino" title="Volver a mi pingüino" disabled>
-    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
-  </button>
-</div>
 <div id="rota" class="chip" role="status" hidden>
   <span class="chip-ico" id="rota-ico" aria-hidden="true"></span>
   <p></p>
@@ -534,21 +515,17 @@
   (() => {
     'use strict';
     const ANCHO_SWF = 760;
-    const PAUSA_MS = 250;   // sin reportes durante más tiempo: el pingüino estaba quieto
     const SUAVE_MS = 90;    // constante de tiempo al volver a enganchar la vista
     const ENGANCHE = .002;  // a esta distancia (fracción del recorrido) la vista queda fija a él
 
     class GlaciarMobileCamera {
-      constructor({geometry, render, active, reducedMotion = () => false, now = () => performance.now(),
+      constructor({geometry, render, active, reducedMotion = () => false,
                    requestFrame = callback => requestAnimationFrame(callback),
                    cancelFrame = frame => cancelAnimationFrame(frame)}) {
-        Object.assign(this, {geometry, render, active, reducedMotion, now, requestFrame, cancelFrame});
+        Object.assign(this, {geometry, render, active, reducedMotion, requestFrame, cancelFrame});
         this.position = null;    // {x, y} en el escenario; null sin avatar (carga, login, minijuego)
-        this.following = true;   // la vista se mueve sola: al pingüino o, sin avatar, al centro
         this.attached = false;   // fijada a él en cada cuadro de Ruffle, sin retraso ni temblor
         this.pan = this.target = .5;
-        this.lastReport = -Infinity;
-        this.manualAt = -Infinity;
         this.frame = null;
         this.lastTime = 0;
         this.tick = this.tick.bind(this);
@@ -588,7 +565,6 @@
           // El motor quitó la sala y mostró la pantalla de carga en el mismo cuadro (o abrió un
           // minijuego): corte al centro, como un cambio de escena, hasta el pingüino en la sala nueva.
           this.position = null;
-          this.following = true;
           this.refresh(true);
           return true;
         }
@@ -597,44 +573,17 @@
             !['0', '1'].includes(campos[2])) return false;
         const [x, y] = campos.map(Number);
         if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
-        const ahora = this.now();
-        const arranca = ahora - this.lastReport > PAUSA_MS;  // primer paso tras estar quieto
-        this.lastReport = ahora;
         const nuevo = this.position === null || campos[2] === '1';
         this.position = {x, y};
-        if (nuevo) {
-          // Sala nueva o primer avistamiento: corte directo al pingüino, como un cambio de escena.
-          this.following = true;
-          this.refresh(true);
-        } else if (!this.following && arranca && ahora - this.manualAt > PAUSA_MS) {
-          // Tras mirar con el deslizador, la siguiente caminata vuelve a seguirlo con suavidad.
-          this.setFollowing(true);
-        } else {
-          this.refresh();
-        }
+        // Sala nueva o primer avistamiento: corte directo al pingüino, como un cambio de escena.
+        this.refresh(nuevo);
         return true;
-      }
-
-      setFollowing(enabled) {
-        this.following = Boolean(enabled);
-        this.attached = false;
-        this.refresh();
-      }
-
-      panManually(value) {
-        if (!Number.isFinite(value)) return;
-        this.following = false;
-        this.attached = false;
-        this.manualAt = this.now();
-        this.stop();
-        this.target = Math.max(0, Math.min(1, value));
-        this.show(this.target);
       }
 
       // Objetivo: tu pingüino o, sin avatar, el centro (carga, minijuego, login).
       // snap: recolocar sin animación (sala nueva, cambio de tamaño o de encuadre).
       refresh(snap = false) {
-        if (!this.following || !this.active()) {
+        if (!this.active()) {
           this.attached = false;
           this.stop();
           return;
@@ -653,7 +602,7 @@
 
       tick(time) {
         this.frame = null;
-        if (!this.following || !this.active()) { this.stop(); return; }
+        if (!this.active()) { this.stop(); return; }
         const dt = this.lastTime ? Math.min(64, Math.max(0, time - this.lastTime)) : 16.67;
         this.lastTime = time;
         const siguiente = this.pan + (this.target - this.pan) * (1 - Math.exp(-dt / SUAVE_MS));
@@ -1053,10 +1002,6 @@
     document.getElementById('etiqueta-idioma').textContent = 'Language';
     document.getElementById('fs-txt').textContent = 'Fullscreen';
     document.getElementById('puffle-txt').textContent = 'My puffle';
-    document.getElementById('pan').setAttribute('aria-label', 'Move the view from side to side');
-    document.getElementById('pan').title = 'Move the view from side to side';
-    document.getElementById('camera-follow').setAttribute('aria-label', 'Back to my penguin');
-    document.getElementById('camera-follow').title = 'Back to my penguin';
     const infraBtn = document.getElementById('infra');
     infraBtn.setAttribute('aria-label', 'Infrastructure');
     infraBtn.title = 'Infrastructure';
@@ -1112,8 +1057,6 @@
   // Vertical: el juego llena el alto y la cámara sigue a tu pingüino. «Ver el juego completo» es un
   // vistazo temporal que no se guarda (al recargar vuelve a llenar el alto) y no recarga Ruffle.
   const zoomBoton = document.getElementById('zoom');
-  const deslizador = document.getElementById('pan');
-  const seguirBoton = document.getElementById('camera-follow');
   const juego = document.getElementById('game');
   const escenario = document.querySelector('main');
   let encuadreCompleto = false;
@@ -1127,25 +1070,12 @@
       renderWidth: document.getElementById('penguin-player')?.getBoundingClientRect().width || 0,
     }),
     // Solo #game cambia de estilo en cada paso (no todo el documento).
-    render: pan => {
-      juego.style.setProperty('--pan', pan);
-      const valor = String(Math.round(pan * 100));
-      if (deslizador.value !== valor) deslizador.value = valor;
-    },
+    render: pan => juego.style.setProperty('--pan', pan),
     active: () => mqVertical.matches && !encuadreCompleto && vistaLogin === null && document.visibilityState !== 'hidden',
     reducedMotion: () => movimientoReducido.matches,
   });
   // ExternalInterface.call("glaciarHudView") del motor: el dock (con el chat) sigue a la vista, no a la sala.
   window.glaciarHudView = () => camara.hudView();
-  // «Volver a mi pingüino» solo se enciende cuando la vista se apartó de él.
-  const pintarSeguimiento = () => {
-    const apagado = camara.position === null || camara.following;
-    if (seguirBoton.disabled !== apagado) seguirBoton.disabled = apagado;
-  };
-  seguirBoton.addEventListener('click', () => {
-    camara.setFollowing(true);
-    pintarSeguimiento();
-  });
   const pintarEncuadre = () => {
     raizDoc.classList.toggle('fit-game', encuadreCompleto);
     zoomBoton.setAttribute('aria-pressed', String(encuadreCompleto));
@@ -1158,10 +1088,6 @@
   zoomBoton.addEventListener('click', () => {
     encuadreCompleto = !encuadreCompleto;
     pintarEncuadre();
-  });
-  deslizador.addEventListener('input', () => {
-    camara.panManually(Number(deslizador.value) / 100);
-    pintarSeguimiento();
   });
   const actualizarCamara = () => camara.refresh(true);
   window.addEventListener('resize', actualizarCamara);
@@ -1376,7 +1302,6 @@
         // El motor ya informa de tu pingüino: el login terminó aunque su último aviso se perdiera.
         if (vistaLogin) verLogin(null);
         loginHtml.estado('');
-        pintarSeguimiento();
         return true;
       });
       // The 2017 client boots through its own AS3 wrapper (club_penguin.swf): it reads
