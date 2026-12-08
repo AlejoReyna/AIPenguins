@@ -41,6 +41,16 @@ class LabOverlayPatchTest(unittest.TestCase):
         self.assertIn('async with db.transaction():', dash_out)
         self.assertIn("request.form.get('puffle_name', '')", dash_out)
         self.assertIn('normalize_welcome_puffle_name', dash_out)
+        # No e-mail is collected; a per-connection limit replaces the e-mail checks.
+        self.assertIn("    email = ''\n", dash_out)
+        self.assertNotIn('MAX_ACCOUNT_EMAIL', dash_out)
+        self.assertNotIn('parseaddr(email)', dash_out)
+        self.assertIn('import lab_signup_limit', dash_out)
+        check = dash_out.index('lab_signup_limit.check(app.ctx.redis, request)')
+        create = dash_out.index('Penguin.create(')
+        record = dash_out.index('lab_signup_limit.record(app.ctx.redis, signup_key)')
+        self.assertLess(check, create)
+        self.assertLess(create, record)
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

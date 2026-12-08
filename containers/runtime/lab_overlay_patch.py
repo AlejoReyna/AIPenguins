@@ -39,6 +39,32 @@ ACCOUNT_CREATE_TAIL = """                                   approval_en=app.conf
 """
 
 
+LEGACY_EMAIL_CHECKS = """    _, email = parseaddr(email)
+    domain = email.rsplit('@', 1)[-1]
+    if not email or '@' not in email:
+        return response.text(urlencode({
+            'error': i18n.t('create.email_invalid', locale=lang)
+        }))
+    elif app.config.EMAIL_WHITELIST and domain not in app.config.EMAIL_WHITELIST:
+        return response.text(urlencode({
+            'error': i18n.t('create.email_invalid', locale=lang)
+        }))
+
+    email_count = await db.select([db.func.count(Penguin.email)]).where(
+        db.func.lower(Penguin.email) == email.lower()).gino.scalar()
+    if email_count >= app.config.MAX_ACCOUNT_EMAIL:
+        return response.text(urlencode({
+            'error': i18n.t('create.email_invalid', locale=lang)
+        }))
+"""
+
+LEGACY_SIGNUP_LIMIT = """    email = ''
+    signup_key = await lab_signup_limit.check(app.ctx.redis, request)
+    if signup_key is False:
+        return response.text(urlencode({'error': lab_signup_limit.LIMIT_MESSAGE}))
+"""
+
+
 def once(source, old, new):
     if source.count(old) != 1:
         raise ValueError('unexpected pinned source structure')
@@ -187,6 +213,15 @@ def transform_dash(name, data):
             source,
             '    penguin = await Penguin.create(username=username.lower(), nickname=display_name, password=password, email=email,\n'
             '                                   color=int(color), coins=app.config.STARTING_COINS,\n',
+        )
+        # No e-mail is collected: whatever the form sends is dropped and an empty string
+        # is stored. In its place, a per-connection limit (lab_signup_limit) stops bulk signups.
+        source = once(source, 'from lab_welcome_puffle import', 'import lab_signup_limit\nfrom lab_welcome_puffle import')
+        source = once(source, LEGACY_EMAIL_CHECKS, LEGACY_SIGNUP_LIMIT)
+        source = once(
+            source,
+            '\n    if not app.config.ACTIVATE_PLAYER:\n',
+            '\n    await lab_signup_limit.record(app.ctx.redis, signup_key)\n\n    if not app.config.ACTIVATE_PLAYER:\n',
         )
     elif name == 'routes/create/vanilla.py':
         source = once(

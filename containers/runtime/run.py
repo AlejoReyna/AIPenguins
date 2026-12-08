@@ -28,6 +28,9 @@ elif mode in ('login', 'world'):
         sys.path.insert(0, '/app')
         from production.lab.party_world import install as install_party
         install_party()
+        # Last, so its chat wrapper runs before /party, the AI penguins and the broadcast.
+        from production.lab.moderation import install as install_moderation
+        install_moderation()
     sys.argv = [
         'bootstrap.py', mode,
         '--address', '0.0.0.0',

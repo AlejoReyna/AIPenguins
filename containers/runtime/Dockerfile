@@ -40,6 +40,7 @@ COPY --chown=10001:10001 run.py /app/run.py
 COPY --chown=10001:10001 lab_config.py /app/dash/lab_config.py
 COPY --chown=10001:10001 lab_welcome_puffle.py /app/houdini/houdini/lab_welcome_puffle.py
 COPY --chown=10001:10001 lab_welcome_puffle.py /app/dash/lab_welcome_puffle.py
+COPY --chown=10001:10001 lab_signup_limit.py /app/dash/lab_signup_limit.py
 COPY --chown=10001:10001 exporter.py /app/exporter.py
 COPY --chown=10001:10001 socket_proxy.py /app/socket_proxy.py
 COPY --chown=10001:10001 panel_summary.py /app/panel_summary.py
