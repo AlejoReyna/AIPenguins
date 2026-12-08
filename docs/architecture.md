@@ -83,7 +83,7 @@ flowchart TB
 Most services share one **runtime** image and pick their role from `MODE` (`login`, `world`,
 `dash`, `exporter`, `proxy`, `panel`, `puffle`). Updating it rolls those workloads but never
 PostgreSQL. The other images are **web** (unprivileged nginx, Ruffle, the game media and the
-patched `engine.swf`), **database** (PostgreSQL 16 plus a seed overlay) and **bots** (Python
+patched `engine.swf` and `login.swf`), **database** (PostgreSQL 16 plus a seed overlay) and **bots** (Python
 3.11, standard library only, no credentials baked in).
 
 | Workload | Port | Exposure |
