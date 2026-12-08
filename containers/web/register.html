@@ -1,58 +1,115 @@
 <!doctype html>
 <html lang="es">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Crea tu pingüino | AIPenguins | by Alexis Reyna</title>
-<link rel="icon" href="/icons/puffle-headphones.webp" type="image/webp">
-<style>
- body{margin:0;background:#083d67;font:16px system-ui,sans-serif;color:#17354b}
- main{max-width:430px;margin:8vh auto;background:white;border-radius:12px;padding:28px}
- h1{font-size:25px;margin-top:0}label{display:block;margin:16px 0 5px}input{box-sizing:border-box;width:100%;padding:11px;font:inherit;border:1px solid #a5b6c2;border-radius:5px}
- button{margin-top:22px;padding:12px;width:100%;background:#ffd44e;border:0;border-radius:6px;font:inherit;font-weight:700;cursor:pointer}
- a{color:#0866a4}#status{min-height:24px}small{color:#526a7c}
-</style>
-<main><h1>Crea tu pingüino</h1><small>El usuario para iniciar sesión va de 4 a 12 letras y números. El nombre visible en el juego puede tener hasta 30 caracteres (espacios, comas y signos comunes). Tu puffle de bienvenida se llama Dubstep.</small>
-<form id="register">
- <label for="name">Usuario (inicio de sesión)</label><input id="name" minlength="4" maxlength="12" pattern="[A-Za-z0-9]+" autocomplete="username" required>
- <label for="display">Nombre visible en el juego</label><input id="display" minlength="1" maxlength="30" autocomplete="nickname" placeholder="Alexis, the dev" required>
- <label for="password">Contraseña</label><input id="password" type="password" minlength="8" autocomplete="new-password" required>
- <button type="submit">Crear pingüino</button>
-</form><p id="status" role="status"></p>
-<p><small>En las salas con personajes de IA, los mensajes del chat pueden enviarse a
-Moonshot/Kimi, un proveedor externo, si el operador activa el modo API, incluso sin
-mencionar a un personaje por su nombre. No compartas
-contraseñas, datos de contacto ni otros datos personales. La memoria de los bots
-es temporal y no se guarda en disco.</small></p>
-<a href="/">Volver al juego</a></main>
+<meta name="theme-color" content="#2b6ec1">
+<title>Crea tu pingüino | AIPenguins</title>
+<link rel="stylesheet" href="/cuenta/estilo.css">
+</head>
+<body>
+<main>
+  <h1>Crea tu pingüino</h1>
+  <form id="registro" novalidate>
+    <div class="color">
+      <canvas id="vista" width="250" height="282" role="img" aria-label="Tu pingüino"></canvas>
+      <span class="nombre" id="nombre-color" aria-live="polite"></span>
+      <fieldset class="paleta" id="paleta"><legend class="sr" style="position:absolute;clip-path:inset(50%)">Color de tu pingüino</legend></fieldset>
+    </div>
+    <div><label for="name">Nombre del pingüino:</label>
+      <input id="name" type="text" minlength="4" maxlength="12" pattern="[A-Za-z0-9]+" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></div>
+    <p class="ayuda">De 4 a 12 letras y números. Tu puffle de bienvenida se llama Dubstep.</p>
+    <div><label for="password">Contraseña:</label>
+      <input id="password" type="password" minlength="8" autocomplete="new-password" required></div>
+    <label class="check"><input type="checkbox" id="reglas" required> Acepto las <a class="enlace-reglas" href="reglas.html">Reglas de AI Penguins</a></label>
+    <button class="boton" type="submit">Crear pingüino</button>
+  </form>
+  <p id="estado" role="status"></p>
+  <nav class="enlaces">
+    <span class="pregunta">¿Ya tienes tu pingüino?</span>
+    <a href="/">Iniciar sesión</a>
+  </nav>
+</main>
 <script>
-document.getElementById('register').addEventListener('submit', async event => {
- event.preventDefault();
- const status = document.getElementById('status');
- const button = event.target.querySelector('button');
- button.disabled = true;
- status.textContent = 'Creando tu pingüino…';
- const name = document.getElementById('name').value.trim();
- const display = document.getElementById('display').value.trim();
- const password = document.getElementById('password').value;
- if (display.includes('|') || display.includes('%')) {
-   status.textContent = 'El nombre visible no puede incluir | ni %.';
-   button.disabled = false;
-   return;
- }
- async function post(fields) {
-   const response = await fetch('/create/legacy/', {method:'POST', body:new URLSearchParams(fields)});
-   if (!response.ok) throw new Error('El registro no está disponible. Inténtalo más tarde.');
-   const data = new URLSearchParams(await response.text());
-   if (data.get('success') !== '1') throw new Error(data.get('error') || 'Revisa los datos e inténtalo nuevamente.');
-   return data;
- }
- try {
-   const session = await post({action:'validate_username', username:name, colour:'1', lang:'es'});
-   await post({action:'validate_password_email', sid:session.get('sid'), nickname:display, password, password_confirm:password, lang:'es'});
-   status.textContent = 'Tu pingüino está listo. Ya puedes entrar al juego.';
-   event.target.reset();
- } catch(error) { status.textContent = error.message; }
- finally { button.disabled = false; }
+{
+// Paleta del juego: los ids son los de paper_items (tipo 1) y el valor que espera el registro en «colour».
+// Sin «Sensei gris» (14), que en el juego solo se gana en el Dojo.
+const COLORES = [
+  [1, 'Azul', '#003366'], [2, 'Verde', '#009900'], [3, 'Rosa', '#FF3399'], [4, 'Negro', '#333333'],
+  [5, 'Rojo', '#CC0000'], [6, 'Naranja', '#FF6600'], [7, 'Amarillo', '#FFCC00'], [8, 'Violeta oscuro', '#660099'],
+  [9, 'Café', '#996600'], [10, 'Melocotón', '#FF6666'], [11, 'Verde oscuro', '#006600'], [12, 'Celeste', '#0099CC'],
+  [13, 'Verde lima', '#8AE302'], [15, 'Aguamarina', '#02A797'], [16, 'Blanco antártico', '#F0F0D8'],
+];
+const paleta = document.getElementById('paleta');
+paleta.insertAdjacentHTML('beforeend', COLORES.map(([id, nombre, hex], i) =>
+  `<label style="background:${hex}" title="${nombre}"><input type="radio" name="colour" value="${id}" aria-label="${nombre}"${i === 0 ? ' checked' : ''}></label>`).join(''));
+
+// El asset es el pingüino blanco antártico. pinguino-cuerpo.png es la máscara del cuerpo (hecha una vez a
+// partir del asset: región rellenada, sin panza, pico ni patas, con el borde suavizado). Cada color se
+// aplica sobre la luz del original, así que sombras y contorno se conservan.
+const lienzo = document.getElementById('vista');
+const ctx = lienzo.getContext('2d', {willReadFrequently: true});
+let original = null, mascara = null;
+const hexRgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+const pintar = hex => {
+  if (!original) return;
+  const salida = new ImageData(new Uint8ClampedArray(original.data), original.width, original.height);
+  const d = salida.data, m = mascara.data, t = hexRgb(hex);
+  for (let i = 0; i < d.length; i += 4) {
+    const peso = m[i] / 255;
+    if (!peso) continue;
+    const luz = Math.min(1.1, (d[i] + d[i + 1] + d[i + 2]) / 3 / 232);
+    for (let c = 0; c < 3; c++) d[i + c] = d[i + c] * (1 - peso) + t[c] * luz * peso;
+  }
+  ctx.putImageData(salida, 0, 0);
+};
+const elegido = () => COLORES.find(([id]) => String(id) === paleta.querySelector('input:checked').value);
+const actualizar = () => { const [, nombre, hex] = elegido(); document.getElementById('nombre-color').textContent = nombre; pintar(hex); };
+paleta.addEventListener('change', actualizar);
+// <img> en vez de fetch: funciona abriendo el archivo suelto, en visores con CSP y en Safari viejo.
+const bitmap = url => new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = mal; i.src = url; });
+Promise.all([bitmap('/cuenta/pinguino.png'), bitmap('/cuenta/pinguino-cuerpo.png')]).then(([img, cuerpo]) => {
+  ctx.drawImage(cuerpo, 0, 0);
+  mascara = ctx.getImageData(0, 0, lienzo.width, lienzo.height);
+  ctx.clearRect(0, 0, lienzo.width, lienzo.height);
+  ctx.drawImage(img, 0, 0);
+  original = ctx.getImageData(0, 0, lienzo.width, lienzo.height);
+  actualizar();
+}).catch(() => {
+  lienzo.hidden = true; actualizar();
 });
+
+// Registro: el mismo /create/legacy/ que register.html, con el color elegido. El nombre visible es el
+// mismo nombre del pingüino.
+const form = document.getElementById('registro');
+const estado = document.getElementById('estado');
+const decir = (texto, error = false) => { estado.textContent = texto; estado.classList.toggle('error', error); };
+form.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!form.reportValidity()) return;
+  const boton = form.querySelector('button');
+  const name = document.getElementById('name').value.trim();
+  const password = document.getElementById('password').value;
+  const colour = paleta.querySelector('input:checked').value;
+  boton.disabled = true;
+  decir('Creando tu pingüino…');
+  const post = async fields => {
+    const response = await fetch('/create/legacy/', {method: 'POST', body: new URLSearchParams(fields)});
+    if (!response.ok) throw new Error('El registro no está disponible. Inténtalo más tarde.');
+    const data = new URLSearchParams(await response.text());
+    if (data.get('success') !== '1') throw new Error(data.get('error') || 'Revisa los datos e inténtalo de nuevo.');
+    return data;
+  };
+  try {
+    const sesion = await post({action: 'validate_username', username: name, colour, lang: 'es'});
+    await post({action: 'validate_password_email', sid: sesion.get('sid'), nickname: name, password, password_confirm: password, lang: 'es'});
+    decir('¡Tu pingüino está listo! Ya puedes iniciar sesión.');
+    form.reset();
+    actualizar();
+  } catch (error) { decir(error.message || 'No se pudo crear tu pingüino.', true); }
+  finally { boton.disabled = false; }
+});
+}
 </script>
+</body>
 </html>

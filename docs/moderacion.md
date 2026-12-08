@@ -56,6 +56,8 @@ cada 24 horas**:
   siempre, así que el navegador no puede inventarla.
 * En Redis se guarda solo un HMAC de la IP, con caducidad de 24 horas. La IP nunca se guarda.
 * IPv6 se agrupa por /64.
+* Las IPs privadas (LAN, el clúster, CI y los scripts que crean bots) no tienen límite; por el túnel
+  todos los jugadores llegan con IP pública.
 * Si Redis falla, el registro sigue abierto.
 
 Ajustes en el entorno de `dash`: `LAB_SIGNUP_MAX_PER_IP` (0 lo apaga),

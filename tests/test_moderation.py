@@ -164,34 +164,40 @@ class SignupLimitTest(unittest.TestCase):
 
     def test_one_signup_per_connection_per_day(self):
         redis = FakeRedis()
-        key = asyncio.run(limit.check(redis, _request('203.0.113.9')))
+        key = asyncio.run(limit.check(redis, _request('8.8.8.8')))
         self.assertTrue(key.startswith(limit.KEY_PREFIX))
-        self.assertNotIn('203.0.113.9', key)
+        self.assertNotIn('8.8.8.8', key)
         asyncio.run(limit.record(redis, key))
         self.assertEqual(redis.ttl[key], 24 * 3600)
-        self.assertIs(asyncio.run(limit.check(redis, _request('203.0.113.9'))), False)
-        self.assertTrue(asyncio.run(limit.check(redis, _request('198.51.100.1'))))
+        self.assertIs(asyncio.run(limit.check(redis, _request('8.8.8.8'))), False)
+        self.assertTrue(asyncio.run(limit.check(redis, _request('1.1.1.1'))))
 
     def test_ipv6_is_bucketed_by_64(self):
-        self.assertEqual(limit.bucket('2001:db8:1:2:aaaa::1'), limit.bucket('2001:db8:1:2:bbbb::9'))
-        self.assertNotEqual(limit.bucket('2001:db8:1:2::1'), limit.bucket('2001:db8:1:3::1'))
-        self.assertEqual(limit.bucket('::ffff:203.0.113.9'), '203.0.113.9')
+        self.assertEqual(limit.bucket('2606:4700:1:2:aaaa::1'), limit.bucket('2606:4700:1:2:bbbb::9'))
+        self.assertNotEqual(limit.bucket('2606:4700:1:2::1'), limit.bucket('2606:4700:1:3::1'))
+        self.assertEqual(limit.bucket('::ffff:8.8.8.8'), '8.8.8.8')
         self.assertIsNone(limit.bucket('not-an-ip'))
+
+    def test_lan_cluster_and_loopback_are_not_limited(self):
+        for address in ('192.168.0.10', '10.42.0.5', '127.0.0.1', '::1', 'fe80::1', '::ffff:10.0.0.1'):
+            self.assertIsNone(limit.bucket(address), address)
+        redis = FakeRedis()
+        self.assertIsNone(asyncio.run(limit.check(redis, _request('', ip='10.42.0.5'))))
 
     def test_limit_can_be_raised_or_disabled(self):
         redis = FakeRedis()
         with mock.patch.dict(os.environ, {'LAB_SIGNUP_MAX_PER_IP': '2'}):
-            key = asyncio.run(limit.check(redis, _request('203.0.113.9')))
+            key = asyncio.run(limit.check(redis, _request('8.8.8.8')))
             asyncio.run(limit.record(redis, key))
-            self.assertTrue(asyncio.run(limit.check(redis, _request('203.0.113.9'))))
+            self.assertTrue(asyncio.run(limit.check(redis, _request('8.8.8.8'))))
         with mock.patch.dict(os.environ, {'LAB_SIGNUP_MAX_PER_IP': '0'}):
-            self.assertIsNone(asyncio.run(limit.check(redis, _request('203.0.113.9'))))
+            self.assertIsNone(asyncio.run(limit.check(redis, _request('8.8.8.8'))))
 
     def test_redis_failure_lets_signup_through(self):
         class Down:
             async def get(self, key):
                 raise ConnectionError
-        self.assertIsNone(asyncio.run(limit.check(Down(), _request('203.0.113.9'))))
+        self.assertIsNone(asyncio.run(limit.check(Down(), _request('8.8.8.8'))))
 
 
 if __name__ == '__main__':

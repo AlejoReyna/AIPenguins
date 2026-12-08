@@ -6,6 +6,10 @@ itself is never stored: Redis keeps an HMAC of it, with a TTL equal to the windo
 key disappears on its own. IPv6 clients are bucketed by /64, the block one home or phone
 gets, so rotating the interface id does not reset the count.
 
+Only public addresses are limited. Private, loopback and link-local ones (the LAN, the
+cluster, CI and the bot provisioning scripts, which register many accounts from one host)
+are not: through the tunnel every player arrives with a public CF-Connecting-IP.
+
 Limits come from the environment (0 turns the limit off):
   LAB_SIGNUP_MAX_PER_IP        accounts per connection per window (default 1)
   LAB_SIGNUP_IP_WINDOW_HOURS   window length in hours (default 24)
@@ -48,14 +52,16 @@ def _secret():
 
 
 def bucket(raw):
-    """Normalized address bucket, or None for anything that is not an IP address."""
+    """Normalized bucket of a public address; None for non-public or non-addresses."""
     try:
         address = ipaddress.ip_address(str(raw).strip())
     except ValueError:
         return None
+    if address.version == 6 and address.ipv4_mapped is not None:
+        address = address.ipv4_mapped
+    if not address.is_global:
+        return None
     if address.version == 6:
-        if address.ipv4_mapped is not None:
-            return str(address.ipv4_mapped)
         return str(ipaddress.ip_network(f'{address}/64', strict=False))
     return str(address)
 
