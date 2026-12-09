@@ -91,20 +91,22 @@ resource "kubernetes_network_policy_v1" "web_to_prometheus" {
   }
 }
 
-# Startup wrapper for the web container's nginx. The name carries "-v2" because that is the
-# object the cluster was switched to by hand on 2026-12-08; the import adopts it. The earlier
-# "web-cache-startup" ConfigMap is unused and unmanaged: delete it by hand after this applies.
+# Startup wrapper for the web container's nginx. The name carries "-v3" because that is the
+# object the cluster was switched to by hand on 2026-12-09 (club_penguin.swf hashing and
+# version-matched preloads); the import adopts it. Before the first plan with this name, drop
+# the old address from the state: terraform state rm 'kubernetes_config_map_v1.web_cache_startup[0]'.
+# The earlier "web-cache-startup" and "-v2" ConfigMaps are then unused and unmanaged.
 # No checksum annotation (yet): editing files/start-nginx.sh needs a rollout restart of web.
 import {
   for_each = var.web_enabled ? toset([0]) : toset([])
   to       = kubernetes_config_map_v1.web_cache_startup[each.value]
-  id       = "clubpenguin/web-cache-startup-v2"
+  id       = "clubpenguin/web-cache-startup-v3"
 }
 
 resource "kubernetes_config_map_v1" "web_cache_startup" {
   count = var.web_enabled ? 1 : 0
   metadata {
-    name      = "web-cache-startup-v2"
+    name      = "web-cache-startup-v3"
     namespace = local.game_namespace
   }
   data = { "start-nginx.sh" = file("${path.module}/files/start-nginx.sh") }
@@ -112,6 +114,10 @@ resource "kubernetes_config_map_v1" "web_cache_startup" {
 
 resource "kubernetes_deployment_v1" "web" {
   count = var.web_enabled ? 1 : 0
+  lifecycle {
+    # `kubectl rollout restart` stamps this; dropping it would restart web for nothing.
+    ignore_changes = [spec[0].template[0].metadata[0].annotations["kubectl.kubernetes.io/restartedAt"]]
+  }
   metadata {
     name      = "web"
     namespace = local.game_namespace
@@ -132,8 +138,9 @@ resource "kubernetes_deployment_v1" "web" {
           command = ["/bin/sh", "/opt/web-cache/start-nginx.sh"]
           port { container_port = 8080 }
           resources {
+            # Raised by hand on the Pi before the public launch; kept equal to it here.
             requests = { cpu = "25m", memory = "32Mi" }
-            limits   = { cpu = "300m", memory = "128Mi" }
+            limits   = { cpu = "1", memory = "256Mi" }
           }
           security_context {
             allow_privilege_escalation = false

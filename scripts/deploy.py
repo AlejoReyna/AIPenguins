@@ -139,7 +139,8 @@ def cmd_preflight(args):
 def live_objects(cfg):
     """What exists in the cluster that Terraform might try to create (names only)."""
     live = {}
-    for kind, name in (('deployment', 'cloudflared'), ('networkpolicy', 'web-from-cloudflared')):
+    for kind, name in (('deployment', 'cloudflared'), ('networkpolicy', 'web-from-cloudflared'),
+                       ('networkpolicy', 'postgres-ingress'), ('networkpolicy', 'redis-ingress')):
         found = kubectl(cfg, '-n', NAMESPACE, 'get', kind, name, '-o', 'name', check=False)
         live[f'{kind}/{name}'] = found.returncode == 0
     for name in ('cloudflared-token', 'redis-auth'):
@@ -199,7 +200,7 @@ def cmd_plan(args):
     try:
         result = terraform(env, 'plan', '-input=false', '-lock-timeout=10m', '-detailed-exitcode', '-no-color',
                            f'-out={plan_path}', *STATIC_VARS, f'-var-file={ws.sub("config") / "release.tfvars.json"}',
-                           check=False)
+                           *[f'-target={address}' for address in args.target], check=False)
     finally:
         os.umask(old_umask)
     if result.returncode not in (0, 2):
@@ -212,7 +213,7 @@ def cmd_plan(args):
     digest = sha256_file(plan_path)
     summary = {'changes': changes, 'verdict': verdict, 'has_changes': bool(changes), 'plan_sha256': digest,
                'terraform_version': terraform_version(env), 'live_checks': {k: bool(v) for k, v in live.items()},
-               'manifest_commit': manifest['commit']}
+               'manifest_commit': manifest['commit'], 'targets': list(args.target)}
     evidence(ws, 'plan-summary.json', summary)
     lablib.write_private(ws.sub('evidence') / 'plan-summary.md',
                          '# Terraform plan (infra/cluster)\n\n```\n' + plan_gate.render(changes, verdict) + '\n```\n')
@@ -227,7 +228,12 @@ def cmd_plan(args):
 
 ADOPTABLE = [('kubernetes_deployment_v1.cloudflared[0]', 'deployment', 'cloudflared', 'clubpenguin/cloudflared'),
              ('kubernetes_network_policy_v1.web_from_cloudflared[0]', 'networkpolicy', 'web-from-cloudflared',
-              'clubpenguin/web-from-cloudflared')]
+              'clubpenguin/web-from-cloudflared'),
+             # Applied by hand before the hardening PR (#91) declared them.
+             ('kubernetes_network_policy_v1.postgres_ingress[0]', 'networkpolicy', 'postgres-ingress',
+              'clubpenguin/postgres-ingress'),
+             ('kubernetes_network_policy_v1.redis_ingress[0]', 'networkpolicy', 'redis-ingress',
+              'clubpenguin/redis-ingress')]
 
 
 def cmd_adopt(args):
@@ -678,6 +684,9 @@ def main():
     p.add_argument('--manifest', required=True, help='release manifest with the image tags to deploy')
     p.add_argument('--expect', choices=plan_gate.EXPECTATIONS, help='fail unless the plan only changes images (rollback)')
     p.add_argument('--allow-destructive', default='', help='exact addresses allowed to be deleted/replaced')
+    p.add_argument('--target', action='append', default=[],
+                   help='limit the plan to this address (repeatable); for shipping one change while the live '
+                        'cluster still has hand-made settings that Terraform does not describe yet')
     p.set_defaults(func=cmd_plan)
     p = sub.add_parser('apply')
     p.add_argument('--expect-sha256', required=True, help='hash of the reviewed plan')
