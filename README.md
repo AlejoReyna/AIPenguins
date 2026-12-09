@@ -44,7 +44,7 @@ Open http://127.0.0.1:8080. Deploying to a Pi with K3s is covered in
 
 ## Docs
 
-[Deploy guide](docs/operations.md). The rest of the docs are in [docs/](docs/).
+[docs.aipenguins.xyz](https://docs.aipenguins.xyz)
 
 ## License
 
