@@ -142,8 +142,9 @@ def live_objects(cfg):
     for kind, name in (('deployment', 'cloudflared'), ('networkpolicy', 'web-from-cloudflared')):
         found = kubectl(cfg, '-n', NAMESPACE, 'get', kind, name, '-o', 'name', check=False)
         live[f'{kind}/{name}'] = found.returncode == 0
-    secret = kubectl(cfg, '-n', NAMESPACE, 'get', 'secret', 'cloudflared-token', '-o', 'name', check=False)
-    live['secret/cloudflared-token'] = secret.returncode == 0 and bool(secret.stdout.strip())
+    for name in ('cloudflared-token', 'redis-auth'):
+        secret = kubectl(cfg, '-n', NAMESPACE, 'get', 'secret', name, '-o', 'name', check=False)
+        live[f'secret/{name}'] = secret.returncode == 0 and bool(secret.stdout.strip())
     return live
 
 
@@ -189,6 +190,9 @@ def cmd_plan(args):
     live = live_objects(cfg)
     if not live['secret/cloudflared-token'] and not live['deployment/cloudflared']:
         print('NOTE: secret cloudflared-token is missing; the connector cannot start without it.')
+    if not live['secret/redis-auth']:
+        # Redis and every runtime read it with requirepass; applying without it takes the game down.
+        fail(f'secret redis-auth is missing in {NAMESPACE}; create it by hand first (docs/operations.md).')
     plan_path = ws.sub('plan') / 'release.tfplan'
     plan_path.unlink(missing_ok=True)
     old_umask = os.umask(0o077)
