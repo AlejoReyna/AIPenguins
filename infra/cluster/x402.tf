@@ -101,8 +101,8 @@ locals {
   # A missing card falls back to blanks here; terraform_data.x402_guards then fails the plan clearly.
   x402_cards = {
     for name, card in local.x402_card_paths : name => {
-      nickname  = fileexists(card) ? jsondecode(file(card)).nickname : name
-      archetype = fileexists(card) ? jsondecode(file(card)).archetype : ""
+      nickname  = try(jsondecode(file(card)).nickname, name)
+      archetype = try(jsondecode(file(card)).archetype, "")
     }
   }
   x402_wallets_json = jsonencode({
