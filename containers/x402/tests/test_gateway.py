@@ -132,10 +132,13 @@ def test_backend_timeout_does_not_settle():
     assert harness.facilitator.settle_calls == 0
 
 
-def test_invalid_body_after_verify_does_not_settle(harness):
-    response = harness.paid_ask(body={"question": "x" * 301})
-    assert response.status_code == 422
+def test_invalid_body_is_refused_before_verify(harness):
+    header = harness.signed_header()
+    response = harness.paid_ask(body={"question": "x" * 301}, header=header)
+    assert response.status_code == 400
+    assert response.json() == {"error": "question_too_long"}
     assert harness.backend.calls == 0
+    assert harness.facilitator.verify_calls == 0
     assert harness.facilitator.settle_calls == 0
 
 
@@ -162,15 +165,16 @@ def test_unreachable_facilitator_is_503_without_charge():
 
 
 def test_route_description_is_within_facilitator_limit():
-    (route,) = build_routes(Settings(pay_to=PAY_TO)).values()
+    (route,) = build_routes(Settings.single(PAY_TO)).values()
     assert 0 < len(route.description) <= MAX_DESCRIPTION_CHARS
 
 
 def test_pay_to_comes_from_env():
     settings = Settings.from_env({"X402_PAY_TO": PAY_TO})
-    assert settings.pay_to == PAY_TO
+    (penguin,) = settings.penguins
+    assert penguin.pay_to == PAY_TO
     assert settings.network == BASE_SEPOLIA
-    assert settings.price_atomic == 10000
+    assert penguin.price_atomic == 10000
 
 
 @pytest.mark.parametrize(
@@ -193,6 +197,6 @@ def test_invalid_config_is_rejected(env):
 def test_public_facilitator_without_cdp_credentials():
     from x402_gateway.app import build_facilitator
 
-    settings = Settings(pay_to=PAY_TO, facilitator_url="https://facilitator.test")
+    settings = Settings.single(PAY_TO, facilitator_url="https://facilitator.test")
     facilitator = build_facilitator(settings, env={})
     assert facilitator.url == "https://facilitator.test"

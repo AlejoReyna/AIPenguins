@@ -113,7 +113,7 @@ def test_bridge_settings():
     )
     assert settings.bots_internal_url == URL
     # Mainnet is only possible with real answers from the bridge.
-    Settings(pay_to=PAY_TO, network=BASE_MAINNET, backend="bridge", bots_internal_url=URL)
+    Settings.single(PAY_TO, network=BASE_MAINNET, backend="bridge", bots_internal_url=URL)
     for url in ("", "bots:9103", "ftp://bots:9103", "http://bots:9103/path?x=1"):
         with pytest.raises(ConfigError):
-            Settings(pay_to=PAY_TO, backend="bridge", bots_internal_url=url)
+            Settings.single(PAY_TO, backend="bridge", bots_internal_url=url)

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import secrets
+
 import pytest
 from fastapi.testclient import TestClient
 from x402.http.utils import decode_payment_required_header, encode_payment_signature_header
@@ -14,6 +16,7 @@ from x402.schemas import (
 from x402_gateway.app import create_app
 from x402_gateway.backend import AskResult, BackendError, StubBackend
 from x402_gateway.config import BASE_SEPOLIA, Settings
+from x402_gateway.observability import ReplayCache
 
 PAY_TO = "0x1111111111111111111111111111111111111111"
 PAYER = "0x2222222222222222222222222222222222222222"
@@ -77,33 +80,54 @@ class RecordingBackend:
 
 class Harness:
     def __init__(
-        self, *, backend_fail=None, verify_ok=True, settle_ok=True, timeout_s=12.0, backend=None
+        self,
+        *,
+        backend_fail=None,
+        verify_ok=True,
+        settle_ok=True,
+        timeout_s=12.0,
+        backend=None,
+        settings=None,
+        clock=None,
+        **overrides,
     ):
         self.events: list[str] = []
-        self.settings = Settings(pay_to=PAY_TO, backend_timeout_s=timeout_s)
+        limits = {"ip_ask_per_minute": 1000, "ip_other_per_minute": 1000, "payer_per_hour": 1000}
+        limits.update(overrides)
+        self.settings = settings or Settings.single(PAY_TO, backend_timeout_s=timeout_s, **limits)
         self.facilitator = FakeFacilitator(self.events, verify_ok=verify_ok, settle_ok=settle_ok)
         self.backend = backend or RecordingBackend(self.events, fail=backend_fail)
-        self.client = TestClient(create_app(self.settings, self.backend, self.facilitator))
+        self.replay = ReplayCache(clock=clock)
+        self.app = create_app(
+            self.settings, self.backend, self.facilitator, clock=clock, replay=self.replay
+        )
+        self.client = TestClient(self.app)
 
-    def challenge(self):
-        response = self.client.post(self.settings.ask_path, json={"question": "hola"})
-        assert response.status_code == 402
+    def path(self, penguin="lolaritmo"):
+        return f"/penguins/{penguin}/ask"
+
+    def challenge(self, penguin="lolaritmo"):
+        response = self.client.post(self.path(penguin), json={"question": "hola"})
+        assert response.status_code == 402, response.text
         return decode_payment_required_header(response.headers["payment-required"])
 
-    def signed_header(self) -> str:
-        required = self.challenge()
+    def signed_header(self, penguin="lolaritmo", payer=PAYER, nonce=None, signature=None):
+        required = self.challenge(penguin)
         payload = PaymentPayload(
             x402_version=2,
             resource=required.resource,
             accepted=required.accepts[0],
-            payload={"signature": "0x" + "00" * 65, "authorization": {"from": PAYER}},
+            payload={
+                "signature": signature or "0x" + "00" * 65,
+                "authorization": {"from": payer, "nonce": nonce or "0x" + secrets.token_hex(32)},
+            },
         )
         return encode_payment_signature_header(payload)
 
-    def paid_ask(self, body=None):
-        header = self.signed_header()
+    def paid_ask(self, body=None, penguin="lolaritmo", header=None, **sign):
+        header = header or self.signed_header(penguin, **sign)
         return self.client.post(
-            self.settings.ask_path,
+            self.path(penguin),
             json=body if body is not None else {"question": "¿Tu paso favorito?"},
             headers={"PAYMENT-SIGNATURE": header},
         )

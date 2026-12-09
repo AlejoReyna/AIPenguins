@@ -24,12 +24,13 @@ class AskResult:
 class BackendError(Exception):
     """The backend could not produce a billable answer."""
 
-    def __init__(self, status: int, reason: str) -> None:
+    def __init__(self, status: int, reason: str, llm_cost_micros: int = 0) -> None:
         if status not in (422, 503):
             raise ValueError("BackendError status must be 422 or 503")
         super().__init__(reason)
         self.status = status
         self.reason = reason
+        self.llm_cost_micros = llm_cost_micros
 
 
 class AskBackend(Protocol):
@@ -51,7 +52,7 @@ class StubBackend:
         return AskResult(
             reply=f"¡Hola, {who}! Aquí en la pista no se para. ¿Te animas a un giro?",
             source="stub",
-            room="Disco",
+            room=None,
         )
 
 
@@ -83,10 +84,14 @@ class BridgeBackend:
             document = {}
         if not isinstance(document, dict):
             document = {}
+        spent = document.get("llm_cost_micros")
+        spent = spent if isinstance(spent, int) and spent >= 0 else 0
         if response.status_code == 422:
-            raise BackendError(422, str(document.get("error", "unprocessable")))
+            raise BackendError(422, str(document.get("error", "unprocessable")), spent)
         if response.status_code != 200:
-            raise BackendError(503, str(document.get("error", f"bridge_{response.status_code}")))
+            raise BackendError(
+                503, str(document.get("error", f"bridge_{response.status_code}")), spent
+            )
         reply, source = document.get("reply"), document.get("source")
         if source != "llm" or not isinstance(reply, str) or not reply.strip():
             raise BackendError(503, "bridge_not_llm")
