@@ -47,6 +47,9 @@ CLOUDFLARED = {
     'kubernetes_deployment_v1.cloudflared[0]': ('deployment', 'cloudflared', 'clubpenguin/cloudflared'),
     'kubernetes_network_policy_v1.web_from_cloudflared[0]': ('networkpolicy', 'web-from-cloudflared',
                                                               'clubpenguin/web-from-cloudflared'),
+    # Hand-applied before PR #91 declared them; same rule: import, never recreate.
+    'kubernetes_network_policy_v1.postgres_ingress[0]': ('networkpolicy', 'postgres-ingress', 'clubpenguin/postgres-ingress'),
+    'kubernetes_network_policy_v1.redis_ingress[0]': ('networkpolicy', 'redis-ingress', 'clubpenguin/redis-ingress'),
 }
 KIND = {('create',): 'create', ('update',): 'update', ('delete',): 'delete', ('read',): 'read', ('no-op',): 'no-op',
         ('delete', 'create'): 'replace', ('create', 'delete'): 'replace'}
