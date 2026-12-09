@@ -1,5 +1,7 @@
 # AI Penguins
 
+<img width="1672" height="941" alt="01-apertura-caminando" src="https://github.com/user-attachments/assets/280e5b36-3e3e-4c12-9ed4-cce92b22fdcc" />
+
 A self-hosted Club Penguin world with AI-driven penguins, running on a Raspberry Pi.
 
 ## Images
@@ -42,12 +44,13 @@ Open http://127.0.0.1:8080. Deploying to a Pi with K3s is covered in
 
 ## Docs
 
-Everything else is in [docs/](docs/).
+[docs.aipenguins.xyz](https://docs.aipenguins.xyz)
 
 ## License
 
-This project's own code is released under the [0BSD license](LICENSE): anyone can use, copy,
-modify and distribute it for any purpose, with or without credit.
+This project's own code is released under the [MIT license](LICENSE): anyone can use, copy,
+modify and distribute it for any purpose, as long as they give credit:
+keep the copyright notice and license text in any copy or substantial portion of it.
 
 The license covers only the code written for this project. It does not cover Club Penguin
 media, names or other assets, nor the third-party projects it builds on (Houdini, Dash,
