@@ -196,6 +196,8 @@ class Travel:
         if session.room_id == target:
             raise TravelDenied('already')
         homecoming = target == session.bot.room
+        if kind in ('invitation', 'follow') and requester is not None and cues.is_follower(session.bot.username):
+            return homecoming  # posted for a recorded scene: always goes along
         if not homecoming and self.director.events and self.director.events.pinned(session):
             raise TravelDenied('busy')
         party = kind == 'party' and target in (120, 121) and card.chattiness >= .5
@@ -273,6 +275,8 @@ class Travel:
                 self.update()
                 seconds = min(self.settings.follow_seconds, self.bot_credit[session.index],
                               self.room_credit[session.bot.room])
+                if cues.is_follower(session.bot.username):
+                    seconds = self.settings.follow_seconds  # posted for a recorded scene
                 if seconds < min(30, self.settings.visit_seconds):
                     raise TravelDenied('budget')
                 if self.world.conversation_locked(session.player_id, requester):
