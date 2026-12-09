@@ -103,12 +103,16 @@ Policies are additive, so every exception is a separate, named object:
 
 | Policy | Selects | Allows |
 |---|---|---|
-| `game-ingress` | Every game pod except the puffle broker | Traffic from the lab's own pods; Prometheus to the exporter (9101); the LAN CIDR to 6112, 9876 and 8080 |
+| `game-ingress` | Every game pod except the puffle broker (and `x402-gateway` / `bots` when x402 is enabled) | Traffic from the lab's own pods; Prometheus to the exporter (9101); the LAN CIDR to 6112, 9876 and 8080 |
 | `web-from-cloudflared` | web | The tunnel connector to 8080 |
 | `web-to-prometheus` | web (egress) | The Prometheus server in `monitoring-lab` on 9090, for the panel sidecar |
 | `bots-egress` | bots (egress) | DNS, login and world; public HTTPS (443, private ranges excluded) only when the provider mode is `api` |
 | `bots-metrics` | bots | Prometheus scrapes |
 | `puffle` | puffle broker | Its own ingress and egress |
+| `x402-from-cloudflared` | `x402-gateway` (optional, `x402_enabled`) | The tunnel connector (`cloudflared`) and Prometheus (`monitoring-lab`) to 8000 |
+| `cloudflared-to-x402` | `cloudflared` (egress, optional, `x402_enabled`) | `x402-gateway` on 8000 (additive alongside `cloudflared-egress`) |
+| `x402-egress` | `x402-gateway` (egress, optional) | DNS, `bots` on 9103 (bridge mode), and public HTTPS (443, private ranges excluded) to the x402 facilitator |
+| `bots-from-x402` | bots (optional, `x402_enabled` + `bridge`) | `x402-gateway` to 9103 (internal x402 bridge only) |
 
 Known gap: the web egress rule is designed to sit next to a namespace-wide
 `egress-internal-only` policy (same namespace plus DNS) that is not yet declared in Terraform.

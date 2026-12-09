@@ -2,7 +2,7 @@
   "uid": "clubpenguin-lab",
   "title": "Raspberry Pi · Club Penguin Lab",
   "schemaVersion": 39,
-  "version": 3,
+  "version": 4,
   "editable": false,
   "tags": ["raspberry", "clubpenguin", "devops"],
   "timezone": "browser",
@@ -122,6 +122,32 @@
         {"refId": "A", "expr": "sum(puffle_paired_total{namespace=\"clubpenguin\"})", "legendFormat": "Vinculaciones confirmadas", "instant": true, "range": false},
         {"refId": "B", "expr": "sum(puffle_completed_total{namespace=\"clubpenguin\"})", "legendFormat": "Trabajos completados", "instant": true, "range": false},
         {"refId": "C", "expr": "sum(puffle_jobs{namespace=\"clubpenguin\"})", "legendFormat": "Trabajos en memoria", "instant": true, "range": false}
+      ]
+    },
+    {
+      "id": 14, "type": "timeseries", "title": "Economía x402 · ingresos vs gasto LLM (USD)",
+      "gridPos": {"x": 0, "y": 53, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "prometheus-lab"},
+      "fieldConfig": {"defaults": {"unit": "currencyUSD", "decimals": 6}},
+      "targets": [
+        {"refId": "A", "expr": "sum(increase(x402_revenue_micros_total{namespace=\"clubpenguin\"}[15m])) / 1e6", "legendFormat": "Ingresos x402 (15m)"},
+        {"refId": "B", "expr": "sum(increase(x402_llm_cost_micros_total{namespace=\"clubpenguin\"}[15m])) / 1e6", "legendFormat": "Coste LLM x402 (15m)"},
+        {"refId": "C", "expr": "(sum(increase(x402_revenue_micros_total{namespace=\"clubpenguin\"}[15m])) - (sum(increase(x402_llm_cost_micros_total{namespace=\"clubpenguin\"}[15m])) or vector(0))) / 1e6", "legendFormat": "Margen neto x402 (15m)"},
+        {"refId": "D", "expr": "sum(increase(bots_spend_usd_micros_total{namespace=\"clubpenguin\"}[15m])) / 1e6", "legendFormat": "SpendLedger total bots (15m)"}
+      ]
+    },
+    {
+      "id": 15, "type": "timeseries", "title": "Economía x402 · códigos HTTP, errores y rate limits",
+      "gridPos": {"x": 12, "y": 53, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "prometheus-lab"},
+      "fieldConfig": {"defaults": {"min": 0}},
+      "targets": [
+        {"refId": "A", "expr": "sum(rate(x402_requests_total{namespace=\"clubpenguin\",status=\"200\"}[5m]))", "legendFormat": "200 OK (/s)"},
+        {"refId": "B", "expr": "sum(rate(x402_requests_total{namespace=\"clubpenguin\",status=\"402\"}[5m]))", "legendFormat": "402 Payment Required (/s)"},
+        {"refId": "C", "expr": "sum(rate(x402_requests_total{namespace=\"clubpenguin\",status=~\"4..\",status!=\"402\"}[5m]))", "legendFormat": "Otros 4xx (/s)"},
+        {"refId": "D", "expr": "sum(rate(x402_requests_total{namespace=\"clubpenguin\",status=~\"5..\"}[5m]))", "legendFormat": "5xx (/s)"},
+        {"refId": "E", "expr": "sum by(reason)(increase(x402_settle_errors_total{namespace=\"clubpenguin\"}[5m]))", "legendFormat": "Settle error · {{reason}} (5m)"},
+        {"refId": "F", "expr": "sum by(scope)(increase(x402_rate_limited_total{namespace=\"clubpenguin\"}[5m]))", "legendFormat": "Rate limited · {{scope}} (5m)"}
       ]
     }
   ]

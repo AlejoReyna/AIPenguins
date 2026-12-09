@@ -391,6 +391,29 @@ resource "kubernetes_network_policy_v1" "x402_from_cloudflared" {
   }
 }
 
+# Additive egress rule for cloudflared (alongside its existing cloudflared-egress
+# policy, which only allows egress to web:8080 and Cloudflare edge).
+resource "kubernetes_network_policy_v1" "cloudflared_to_x402" {
+  count = var.x402_enabled ? 1 : 0
+  metadata {
+    name      = "cloudflared-to-x402"
+    namespace = local.game_namespace
+  }
+  spec {
+    pod_selector { match_labels = { app = "cloudflared" } }
+    policy_types = ["Egress"]
+    egress {
+      to {
+        pod_selector { match_labels = { app = "x402-gateway" } }
+      }
+      ports {
+        port     = "8000"
+        protocol = "TCP"
+      }
+    }
+  }
+}
+
 resource "kubernetes_network_policy_v1" "x402_egress" {
   count = var.x402_enabled ? 1 : 0
   metadata {
