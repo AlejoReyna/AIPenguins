@@ -179,6 +179,13 @@ jobs:
       # Matches the operator's CP_DIALOG_FEED_ENABLED (deploy.env); the sidecar, its PVC and the
       # switch ConfigMap are applied by the operator plan, and CD keeps them from being retired.
       TF_VAR_dialog_feed_enabled: 'true'
+      # x402 gateway (infra/cluster/x402.tf) as it runs on the Pi. Without these a clean plan sees
+      # x402 as disabled and tries to destroy its payments PVC (stopped only by prevent_destroy).
+      TF_VAR_x402_enabled: 'true'
+      TF_VAR_x402_image_tag: phase5-sepolia
+      TF_VAR_x402_backend: bridge
+      TF_VAR_x402_network: 'eip155:84532'
+      TF_VAR_x402_penguin_wallets: '{"bruno":"0xe2DfCbdaf102F43a7909cfEbEDAa52Aea7CdcD26","lolaritmo":"0xe2DfCbdaf102F43a7909cfEbEDAa52Aea7CdcD26"}'
       CP_PANEL_SHOW_PLAYERS: 'true'
     steps:
       - uses: actions/checkout@v4

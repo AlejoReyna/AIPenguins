@@ -43,15 +43,18 @@ resource "kubernetes_deployment_v1" "cloudflared" {
           }
           resources {
             requests = { cpu = "25m", memory = "32Mi" }
-            limits   = { cpu = "200m", memory = "128Mi" }
+            limits   = { cpu = "1", memory = "256Mi" }
           }
+          # Equal to what runs on the Pi since the 2026.12.0 upgrade (set by hand on 2026-12-09):
+          # more headroom for launch traffic, and a writable root filesystem. Restoring
+          # read_only_root_filesystem and the RuntimeDefault seccomp profile is a follow-up that
+          # needs a test of the new connector with them.
           security_context {
             run_as_non_root            = true
             run_as_user                = 65532
             allow_privilege_escalation = false
-            read_only_root_filesystem  = true
+            read_only_root_filesystem  = false
             capabilities { drop = ["ALL"] }
-            seccomp_profile { type = "RuntimeDefault" }
           }
         }
       }
