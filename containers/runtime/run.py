@@ -2,6 +2,19 @@
 import os
 import runpy
 import sys
+from urllib.parse import quote
+
+
+def redis_address():
+    """Host for Houdini/Dash, which build redis://{address}:{port} and have no password option.
+
+    With REDIS_PASSWORD set, the credential rides in the URL userinfo (redis://:secret@host:port).
+    sys.argv is rewritten in-process, so /proc/<pid>/cmdline still shows only `python /app/run.py`.
+    """
+    host = os.environ.get('REDIS_HOST', 'redis')
+    password = os.environ.get('REDIS_PASSWORD', '')
+    return f':{quote(password, safe="")}@{host}' if password else host
+
 
 mode = os.environ.get('MODE', 'login')
 if mode == 'puffle':
@@ -39,7 +52,7 @@ elif mode in ('login', 'world'):
         '--database-name', os.environ.get('POSTGRES_DB', 'houdini'),
         '--database-username', os.environ.get('POSTGRES_USER', 'houdini'),
         '--database-password', os.environ['POSTGRES_PASSWORD'],
-        '--redis-address', os.environ.get('REDIS_HOST', 'redis'),
+        '--redis-address', redis_address(),
         '--capacity', os.environ.get('WORLD_CAPACITY', '20'),
         '--lang', 'es', '--single-client-mode', '--default-client', 'vanilla',
         '--default-version', '253',

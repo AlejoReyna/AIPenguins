@@ -50,6 +50,18 @@ python3 scripts/tunnel.py start           # SSH tunnel to the API on 127.0.0.1:1
 python3 scripts/tunnel.py verify          # it is the expected node, ARM64 and Ready
 ```
 
+Redis requires a password (`requirepass`). Create its Secret by hand before the first deploy, so
+the value never reaches Git or the Terraform state; `scripts/deploy.py plan` refuses to run
+without it. Never set `requirepass` on the live Redis by hand: the runtimes would lose Redis until
+the release that passes them the password rolls out.
+
+```bash
+kubectl -n clubpenguin create secret generic redis-auth \
+  --from-literal=password="$(openssl rand -hex 32)"
+```
+
+To rotate it, replace the Secret and restart `redis`, `login`, `glaciar`, `dash` and `exporter`.
+
 Keep Terraform state in a private directory outside the checkout. Existing deployments must copy
 their populated state to that location before using CD. For a fresh cluster, use Terraform
 directly for the first reviewed plan and apply, with the absolute local backend path and your

@@ -41,6 +41,14 @@ variable "lan_cidr" {
   default = "192.168.0.0/24"
 }
 
+# Redis password. Created by hand (kubectl create secret generic redis-auth
+# --from-literal=password=...) so the value never reaches Git or the Terraform state,
+# like the tunnel token. scripts/deploy.py refuses to plan while it is missing.
+variable "redis_password_secret" {
+  type    = string
+  default = "redis-auth"
+}
+
 locals {
   game_namespace = kubernetes_namespace_v1.lab["clubpenguin"].metadata[0].name
   game_labels    = { "app.kubernetes.io/part-of" = "clubpenguin-lab" }
@@ -194,14 +202,31 @@ resource "kubernetes_deployment_v1" "redis" {
         container {
           name  = "redis"
           image = "redis:7.4-alpine"
-          args  = ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "noeviction"]
+          # Kubernetes expands $(REDIS_PASSWORD); redis-server rewrites its process title, so
+          # the value does not show in ps on the node.
+          args = ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "noeviction",
+          "--requirepass", "$(REDIS_PASSWORD)"]
+          dynamic "env" {
+            # REDISCLI_AUTH lets the probe's redis-cli authenticate without a password argument.
+            for_each = ["REDIS_PASSWORD", "REDISCLI_AUTH"]
+            content {
+              name = env.value
+              value_from {
+                secret_key_ref {
+                  name = var.redis_password_secret
+                  key  = "password"
+                }
+              }
+            }
+          }
           port { container_port = 6379 }
           resources {
             requests = { cpu = "25m", memory = "32Mi" }
             limits   = { cpu = "200m", memory = "128Mi" }
           }
           readiness_probe {
-            exec { command = ["redis-cli", "ping"] }
+            # redis-cli exits 0 on a NOAUTH reply, so require the PONG itself.
+            exec { command = ["sh", "-c", "redis-cli ping | grep -q PONG"] }
           }
         }
       }
@@ -286,6 +311,15 @@ resource "kubernetes_deployment_v1" "runtime" {
             content {
               name  = env.key
               value = env.value
+            }
+          }
+          env {
+            name = "REDIS_PASSWORD"
+            value_from {
+              secret_key_ref {
+                name = var.redis_password_secret
+                key  = "password"
+              }
             }
           }
           dynamic "env_from" {
@@ -381,7 +415,8 @@ resource "kubernetes_network_policy_v1" "game" {
         operator = "NotIn"
         # With x402 on, the gateway and the bots pod get their own ingress
         # policies (x402.tf), so no other lab pod reaches :8000 or the bridge :9103.
-        values = concat(["puffle"], var.x402_enabled ? ["x402-gateway"] : [], local.x402_bridge ? ["bots"] : [])
+        # PostgreSQL and Redis have their own policies below.
+        values = concat(["puffle", "postgres", "redis"], var.x402_enabled ? ["x402-gateway"] : [], local.x402_bridge ? ["bots"] : [])
       }
     }
     policy_types = ["Ingress"]
@@ -409,6 +444,60 @@ resource "kubernetes_network_policy_v1" "game" {
           port     = tostring(ports.value)
           protocol = "TCP"
         }
+      }
+    }
+  }
+}
+
+resource "kubernetes_network_policy_v1" "postgres_ingress" {
+  count = var.game_enabled ? 1 : 0
+  metadata {
+    name      = "postgres-ingress"
+    namespace = local.game_namespace
+  }
+  spec {
+    pod_selector { match_labels = { app = "postgres" } }
+    policy_types = ["Ingress"]
+    ingress {
+      from {
+        pod_selector {
+          match_expressions {
+            key      = "app"
+            operator = "In"
+            values   = ["login", "glaciar", "dash"]
+          }
+        }
+      }
+      ports {
+        port     = "5432"
+        protocol = "TCP"
+      }
+    }
+  }
+}
+
+resource "kubernetes_network_policy_v1" "redis_ingress" {
+  count = var.game_enabled ? 1 : 0
+  metadata {
+    name      = "redis-ingress"
+    namespace = local.game_namespace
+  }
+  spec {
+    pod_selector { match_labels = { app = "redis" } }
+    policy_types = ["Ingress"]
+    ingress {
+      from {
+        pod_selector {
+          match_expressions {
+            key      = "app"
+            operator = "In"
+            values   = ["login", "glaciar", "dash", "exporter"]
+          }
+        }
+      }
+      ports {
+        port     = "6379"
+        protocol = "TCP"
       }
     }
   }

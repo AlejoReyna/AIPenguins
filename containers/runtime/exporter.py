@@ -7,7 +7,8 @@ from prometheus_client import Gauge, start_http_server
 
 players = Gauge('clubpenguin_players', 'Connected players in a world', ['world'])
 redis_up = Gauge('clubpenguin_redis_up', 'Whether the population source is reachable')
-connection = redis.Redis(host=os.environ.get('REDIS_HOST', 'redis'), socket_timeout=3)
+connection = redis.Redis(host=os.environ.get('REDIS_HOST', 'redis'), password=os.environ.get('REDIS_PASSWORD') or None,
+                         socket_timeout=3)
 start_http_server(9101)
 while True:
     try:
