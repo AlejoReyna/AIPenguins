@@ -1,0 +1,110 @@
+from __future__ import annotations
+
+import pytest
+from fastapi.testclient import TestClient
+from x402.http.utils import decode_payment_required_header, encode_payment_signature_header
+from x402.schemas import (
+    PaymentPayload,
+    SettleResponse,
+    SupportedKind,
+    SupportedResponse,
+    VerifyResponse,
+)
+
+from x402_gateway.app import create_app
+from x402_gateway.backend import AskResult, BackendError, StubBackend
+from x402_gateway.config import BASE_SEPOLIA, Settings
+
+PAY_TO = "0x1111111111111111111111111111111111111111"
+PAYER = "0x2222222222222222222222222222222222222222"
+TX_HASH = "0x" + "ab" * 32
+
+
+class FakeFacilitator:
+    """In-memory facilitator: records every call into a shared event log."""
+
+    def __init__(self, events: list[str], *, verify_ok: bool = True, settle_ok: bool = True):
+        self.events = events
+        self.verify_ok = verify_ok
+        self.settle_ok = settle_ok
+        self.verify_calls = 0
+        self.settle_calls = 0
+        self.seen_pay_to: list[str] = []
+
+    def get_supported(self) -> SupportedResponse:
+        return SupportedResponse(
+            kinds=[SupportedKind(x402_version=2, scheme="exact", network=BASE_SEPOLIA)]
+        )
+
+    async def verify(self, payload, requirements) -> VerifyResponse:
+        self.verify_calls += 1
+        self.events.append("verify")
+        self.seen_pay_to.append(requirements.pay_to)
+        if not self.verify_ok:
+            return VerifyResponse(is_valid=False, invalid_reason="invalid_signature")
+        return VerifyResponse(is_valid=True, payer=PAYER)
+
+    async def settle(self, payload, requirements) -> SettleResponse:
+        self.settle_calls += 1
+        self.events.append("settle")
+        if not self.settle_ok:
+            return SettleResponse(
+                success=False,
+                error_reason="insufficient_funds",
+                transaction="",
+                network=requirements.network,
+            )
+        return SettleResponse(
+            success=True, transaction=TX_HASH, network=requirements.network, payer=PAYER
+        )
+
+
+class RecordingBackend:
+    def __init__(self, events: list[str], *, fail: BackendError | Exception | None = None):
+        self.events = events
+        self.fail = fail
+        self.calls = 0
+
+    async def ask(self, penguin, question, caller_name) -> AskResult:
+        self.calls += 1
+        self.events.append("handler")
+        if self.fail is not None:
+            raise self.fail
+        return await StubBackend().ask(penguin, question, caller_name)
+
+
+class Harness:
+    def __init__(self, *, backend_fail=None, verify_ok=True, settle_ok=True, timeout_s=12.0):
+        self.events: list[str] = []
+        self.settings = Settings(pay_to=PAY_TO, backend_timeout_s=timeout_s)
+        self.facilitator = FakeFacilitator(self.events, verify_ok=verify_ok, settle_ok=settle_ok)
+        self.backend = RecordingBackend(self.events, fail=backend_fail)
+        self.client = TestClient(create_app(self.settings, self.backend, self.facilitator))
+
+    def challenge(self):
+        response = self.client.post(self.settings.ask_path, json={"question": "hola"})
+        assert response.status_code == 402
+        return decode_payment_required_header(response.headers["payment-required"])
+
+    def signed_header(self) -> str:
+        required = self.challenge()
+        payload = PaymentPayload(
+            x402_version=2,
+            resource=required.resource,
+            accepted=required.accepts[0],
+            payload={"signature": "0x" + "00" * 65, "authorization": {"from": PAYER}},
+        )
+        return encode_payment_signature_header(payload)
+
+    def paid_ask(self, body=None):
+        header = self.signed_header()
+        return self.client.post(
+            self.settings.ask_path,
+            json=body if body is not None else {"question": "¿Tu paso favorito?"},
+            headers={"PAYMENT-SIGNATURE": header},
+        )
+
+
+@pytest.fixture
+def harness() -> Harness:
+    return Harness()
