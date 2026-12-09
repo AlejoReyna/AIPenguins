@@ -8,6 +8,7 @@ import sys
 from .config import ConfigError, load_config
 from .manager import BotManager
 from .metrics import BotMetrics, MetricsServer, Registry
+from .x402_bridge import X402Bridge
 
 
 def _configure_logging():
@@ -34,6 +35,14 @@ async def _amain():
     await metrics_server.start()
     facade = BotMetrics(registry)
     await facade.mark_up()
+    # Paid off-island questions (x402-gateway -> :9103). Off unless BOTS_X402_BRIDGE_PORT is set.
+    try:
+        bridge = X402Bridge.from_manager(manager, os.environ)
+    except ValueError as error:
+        print(f'configuration error: {error}', file=sys.stderr)
+        raise SystemExit(2) from None
+    if bridge is not None:
+        await bridge.start()
     logger.info('metrics on port %s (%d bots configured)',
                 config.metrics_port, len(config.bots))
 
@@ -58,6 +67,8 @@ async def _amain():
     finally:
         done.cancel()
         await asyncio.gather(done, return_exceptions=True)
+        if bridge is not None:
+            await bridge.stop()
         await manager.close()
         await metrics_server.stop()
         logger.info('bots service stopped')
