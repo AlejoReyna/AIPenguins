@@ -93,17 +93,26 @@ resource "kubernetes_network_policy_v1" "web_to_prometheus" {
 
 # Startup wrapper for the web container's nginx. The name carries "-v3" because that is the
 # object the cluster was switched to by hand on 2026-12-09 (club_penguin.swf hashing and
-# version-matched preloads); the import adopts it. Before the first plan with this name, drop
-# the old address from the state: terraform state rm 'kubernetes_config_map_v1.web_cache_startup[0]'.
-# The earlier "web-cache-startup" and "-v2" ConfigMaps are then unused and unmanaged.
+# version-matched preloads); the import adopts it.
+#
+# The old address in the state still points at the hand-created "-v2" object. Terraform ignores
+# an import block for an address that is already managed, so the resource gets a new address
+# here and the old one is forgotten (destroy = false) instead of requiring a manual
+# `terraform state rm` on the operator's Mac. The earlier "web-cache-startup" and "-v2"
+# ConfigMaps stay on the cluster, unused and unmanaged.
 # No checksum annotation (yet): editing files/start-nginx.sh needs a rollout restart of web.
+removed {
+  from = kubernetes_config_map_v1.web_cache_startup
+  lifecycle { destroy = false }
+}
+
 import {
   for_each = var.web_enabled ? toset([0]) : toset([])
-  to       = kubernetes_config_map_v1.web_cache_startup[each.value]
+  to       = kubernetes_config_map_v1.web_cache_startup_v3[each.value]
   id       = "clubpenguin/web-cache-startup-v3"
 }
 
-resource "kubernetes_config_map_v1" "web_cache_startup" {
+resource "kubernetes_config_map_v1" "web_cache_startup_v3" {
   count = var.web_enabled ? 1 : 0
   metadata {
     name      = "web-cache-startup-v3"
@@ -160,7 +169,7 @@ resource "kubernetes_deployment_v1" "web" {
         }
         volume {
           name = "cache-startup"
-          config_map { name = kubernetes_config_map_v1.web_cache_startup[0].metadata[0].name }
+          config_map { name = kubernetes_config_map_v1.web_cache_startup_v3[0].metadata[0].name }
         }
         container {
           name  = "panel-summary"
