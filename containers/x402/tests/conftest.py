@@ -64,9 +64,11 @@ class RecordingBackend:
         self.events = events
         self.fail = fail
         self.calls = 0
+        self.payers: list[str | None] = []
 
-    async def ask(self, penguin, question, caller_name) -> AskResult:
+    async def ask(self, penguin, question, caller_name, payer=None) -> AskResult:
         self.calls += 1
+        self.payers.append(payer)
         self.events.append("handler")
         if self.fail is not None:
             raise self.fail
@@ -74,11 +76,13 @@ class RecordingBackend:
 
 
 class Harness:
-    def __init__(self, *, backend_fail=None, verify_ok=True, settle_ok=True, timeout_s=12.0):
+    def __init__(
+        self, *, backend_fail=None, verify_ok=True, settle_ok=True, timeout_s=12.0, backend=None
+    ):
         self.events: list[str] = []
         self.settings = Settings(pay_to=PAY_TO, backend_timeout_s=timeout_s)
         self.facilitator = FakeFacilitator(self.events, verify_ok=verify_ok, settle_ok=settle_ok)
-        self.backend = RecordingBackend(self.events, fail=backend_fail)
+        self.backend = backend or RecordingBackend(self.events, fail=backend_fail)
         self.client = TestClient(create_app(self.settings, self.backend, self.facilitator))
 
     def challenge(self):

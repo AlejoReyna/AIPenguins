@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import re
 from collections.abc import Mapping
 from typing import Any
 
@@ -38,6 +39,17 @@ log = logging.getLogger("x402_gateway")
 class AskBody(BaseModel):
     question: str = Field(min_length=1, max_length=300)
     caller_name: str | None = Field(default=None, max_length=30)
+
+
+_ADDRESS_RE = re.compile(r"^0x[0-9a-fA-F]{40}$")
+
+
+def payer_of(request: Request) -> str | None:
+    """Payer address from the verified EVM ``exact`` payload, if well-formed."""
+    payload = getattr(request.state, "payment_payload", None)
+    authorization = getattr(payload, "payload", {}).get("authorization") if payload else None
+    payer = authorization.get("from") if isinstance(authorization, dict) else None
+    return payer if isinstance(payer, str) and _ADDRESS_RE.match(payer) else None
 
 
 def build_facilitator(settings: Settings, env: Mapping[str, str] | None = None) -> Any:
@@ -114,7 +126,7 @@ def create_app(settings: Settings, backend: AskBackend, facilitator: Any) -> Fas
     async def ask(body: AskBody, request: Request) -> JSONResponse:
         try:
             result = await asyncio.wait_for(
-                backend.ask(PENGUIN, body.question, body.caller_name),
+                backend.ask(PENGUIN, body.question, body.caller_name, payer_of(request)),
                 timeout=settings.backend_timeout_s,
             )
         except BackendError as error:

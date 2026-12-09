@@ -31,6 +31,7 @@ MAX_DESCRIPTION_CHARS = 500
 
 _ADDRESS_RE = re.compile(r"^0x[0-9a-fA-F]{40}$")
 _PRICE_RE = re.compile(r"^\$\d+(\.\d{1,6})?$")
+_INTERNAL_URL_RE = re.compile(r"^https?://[A-Za-z0-9.-]+(:\d{1,5})?/?$")
 
 
 class ConfigError(ValueError):
@@ -45,6 +46,7 @@ class Settings:
     facilitator_url: str = DEFAULT_FACILITATOR_URL
     backend: str = "stub"
     backend_timeout_s: float = 12.0
+    bots_internal_url: str = ""
 
     def __post_init__(self) -> None:
         if not _ADDRESS_RE.match(self.pay_to or ""):
@@ -53,8 +55,10 @@ class Settings:
             raise ConfigError(f"X402_NETWORK must be one of {ALLOWED_NETWORKS}")
         if not _PRICE_RE.match(self.price_usd):
             raise ConfigError("X402_PRICE_USD must look like $0.01")
-        if self.backend != "stub":
-            raise ConfigError("X402_BACKEND: only 'stub' exists in this phase")
+        if self.backend not in ("stub", "bridge"):
+            raise ConfigError("X402_BACKEND must be 'stub' or 'bridge'")
+        if self.backend == "bridge" and not _INTERNAL_URL_RE.match(self.bots_internal_url):
+            raise ConfigError("X402_BOTS_INTERNAL_URL must be http(s)://host:port for the bridge")
         if self.backend == "stub" and self.network != BASE_SEPOLIA:
             # Never take real money for canned answers.
             raise ConfigError("the stub backend is only allowed on Base Sepolia")
@@ -94,4 +98,5 @@ class Settings:
             facilitator_url=env.get("X402_FACILITATOR_URL", DEFAULT_FACILITATOR_URL).strip(),
             backend=env.get("X402_BACKEND", "stub").strip(),
             backend_timeout_s=timeout,
+            bots_internal_url=env.get("X402_BOTS_INTERNAL_URL", "").strip(),
         )

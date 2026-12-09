@@ -10,6 +10,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Protocol
 
+import httpx
+
 
 @dataclass(frozen=True)
 class AskResult:
@@ -31,7 +33,9 @@ class BackendError(Exception):
 
 
 class AskBackend(Protocol):
-    async def ask(self, penguin: str, question: str, caller_name: str | None) -> AskResult: ...
+    async def ask(
+        self, penguin: str, question: str, caller_name: str | None, payer: str | None = None
+    ) -> AskResult: ...
 
 
 class StubBackend:
@@ -40,10 +44,56 @@ class StubBackend:
     Settings refuses this backend outside Base Sepolia.
     """
 
-    async def ask(self, penguin: str, question: str, caller_name: str | None) -> AskResult:
+    async def ask(
+        self, penguin: str, question: str, caller_name: str | None, payer: str | None = None
+    ) -> AskResult:
         who = caller_name or "crack"
         return AskResult(
             reply=f"¡Hola, {who}! Aquí en la pista no se para. ¿Te animas a un giro?",
             source="stub",
             room="Disco",
+        )
+
+
+class BridgeBackend:
+    """Calls the stdlib bridge inside the bots pod (``POST {url}/internal/ask``).
+
+    Only a 200 with ``source == "llm"`` and a non-empty reply is billable. A
+    422 from the bridge stays 422; anything else (busy, budget, provider error,
+    timeout, unreachable, malformed) is 503.
+    """
+
+    def __init__(self, base_url: str, timeout_s: float, client: httpx.AsyncClient | None = None):
+        self.url = base_url.rstrip("/") + "/internal/ask"
+        self.client = client or httpx.AsyncClient(timeout=timeout_s)
+
+    async def ask(
+        self, penguin: str, question: str, caller_name: str | None, payer: str | None = None
+    ) -> AskResult:
+        body = {"penguin": penguin, "question": question, "caller_name": caller_name}
+        if payer:
+            body["payer"] = payer
+        try:
+            response = await self.client.post(self.url, json=body)
+        except httpx.HTTPError as error:
+            raise BackendError(503, "bridge_unreachable") from error
+        try:
+            document = response.json()
+        except ValueError:
+            document = {}
+        if not isinstance(document, dict):
+            document = {}
+        if response.status_code == 422:
+            raise BackendError(422, str(document.get("error", "unprocessable")))
+        if response.status_code != 200:
+            raise BackendError(503, str(document.get("error", f"bridge_{response.status_code}")))
+        reply, source = document.get("reply"), document.get("source")
+        if source != "llm" or not isinstance(reply, str) or not reply.strip():
+            raise BackendError(503, "bridge_not_llm")
+        cost = document.get("llm_cost_micros")
+        return AskResult(
+            reply=reply,
+            source="llm",
+            room=document.get("room") if isinstance(document.get("room"), str) else None,
+            llm_cost_micros=cost if isinstance(cost, int) and cost >= 0 else 0,
         )
