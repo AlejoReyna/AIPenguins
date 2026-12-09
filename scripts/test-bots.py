@@ -30,6 +30,7 @@ def main():
 
     # Scene staging moves performers' home rooms; the suite runs the normal day.
     os.environ.setdefault('BOTS_STAGED', '')
+    os.environ.setdefault('BOTS_FOLLOWERS', '')
     loader = unittest.TestLoader()
     loader.sortTestMethodsUsing = None  # deterministic order for logs
     # Other experiments may have their own test packages under tests/. They

@@ -72,5 +72,17 @@ def staged_room(username):
     return staged().get(str(username).lower())
 
 
+# Penguins who always take a "follow me" for a recorded scene: their post, schedule and
+# coverage rules do not hold them back. ``BOTS_FOLLOWERS`` overrides it (``user,user``;
+# empty = nobody). Empty ``FOLLOWERS`` to give them their normal day back.
+FOLLOWERS = {'pacopregon'}
+
+
+def is_follower(username):
+    raw = os.environ.get('BOTS_FOLLOWERS')
+    names = FOLLOWERS if raw is None else {n.strip().lower() for n in raw.split(',') if n.strip()}
+    return str(username).lower() in names
+
+
 # Where each staged penguin stands (stage pixels), so performers never share one spot.
 STAGED_POINTS = {'mambo': (330, 250), 'salitre': (450, 250)}

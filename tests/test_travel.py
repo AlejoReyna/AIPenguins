@@ -128,6 +128,21 @@ class TravelTests(unittest.IsolatedAsyncioTestCase):
         manager.world.member_removed(330, 998)
         self.assertIsNotNone(travel.reserve(peperina, 230, 997, 'invitation'))
 
+    async def test_a_scene_follower_always_goes_along(self):
+        import os
+        from unittest.mock import patch
+        manager, travel, _now = await self.make(usernames=('lolaritmo', 'titogroove', 'mambo', 'peperina'))
+        peperina = manager.sessions[3]
+        manager.world.member_added(330, record(997))
+        manager.world.member_added(330, record(998))
+        with self.assertRaises(TravelDenied):
+            travel.reserve(peperina, 100, 997, 'follow')
+        with patch.dict(os.environ, {'BOTS_FOLLOWERS': 'peperina'}):
+            self.assertIsNotNone(travel.reserve(peperina, 100, 997, 'follow'))
+            travel.reservations.clear()
+            with self.assertRaises(TravelDenied):
+                travel.reserve(peperina, 100)  # wandering keeps the normal rules
+
     async def test_incoming_reservations_enforce_visitor_cap_with_absent_home_slots(self):
         names = ('lolaritmo', 'titogroove', 'mambo', 'ventisca', 'bolazo', 'avalancha',
                  'dontelon', 'bruno', 'kiki', 'pixel', 'nube')
