@@ -1,0 +1,8 @@
+# Runtime dependencies of x402-gateway. They live here, never in containers/bots/
+# (which stays Python 3.11 stdlib-only).
+x402[evm,fastapi]==2.30.0
+cdp-sdk==1.53.0
+fastapi==0.166.0
+uvicorn==0.56.0
+httpx==0.29.0
+prometheus-client==0.26.0

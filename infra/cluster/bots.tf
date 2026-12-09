@@ -151,6 +151,13 @@ resource "kubernetes_deployment_v1" "bots" {
             name           = "metrics"
             container_port = 9102
           }
+          dynamic "port" {
+            for_each = local.x402_bridge ? [1] : []
+            content {
+              name           = "x402-bridge"
+              container_port = 9103
+            }
+          }
           env {
             name  = "BOTS_PROVIDER_MODE"
             value = var.bots_provider_mode
@@ -165,6 +172,7 @@ resource "kubernetes_deployment_v1" "bots" {
               var.bots_monthly_spend_cap_usd == null ? {} : { BOTS_MONTHLY_SPEND_CAP_USD = tostring(var.bots_monthly_spend_cap_usd) },
               var.bots_max_concurrent == null ? {} : { BOTS_MAX_CONCURRENT = tostring(var.bots_max_concurrent) },
               var.bots_blocklist_config_map == null ? {} : { BOTS_BLOCKLIST_FILE = "/etc/bots-filter/blocklist.txt" },
+              local.x402_bridge ? { BOTS_X402_BRIDGE_PORT = "9103" } : {},
               local.party_env
             )
             content {

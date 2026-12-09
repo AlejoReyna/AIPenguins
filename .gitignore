@@ -18,3 +18,4 @@ node_modules/
 *.key
 
 infra/*/backend.hcl
+.pytest_cache/
