@@ -49,3 +49,17 @@ registry_prefix = "ghcr.io/alejoreyna/clubpenguinfork"
 ## Create the external puffle-service Secret before enabling.
 puffle_enabled         = false
 puffle_allowed_players = [] # empty = every human can explicitly pair their own device
+
+## x402: paid questions to the penguins over HTTP 402 (docs/x402-wallets.md).
+## Off by default; with it off nothing changes. Receive-only: payTo addresses are
+## public. Create Secret cdp-facilitator by hand first (required on mainnet):
+##   kubectl -n clubpenguin create secret generic cdp-facilitator \
+##     --from-literal=CDP_API_KEY_ID='...' --from-literal=CDP_API_KEY_SECRET='...'
+# x402_enabled   = true
+# x402_image_tag = "x402-001"
+# x402_network   = "eip155:84532" # Base Sepolia; "eip155:8453" for Base Mainnet (config only)
+# x402_backend   = "bridge"       # needs bots_provider_mode = "api"; "stub" only on Sepolia
+# x402_default_price_usd = "$0.01"
+# x402_penguin_wallets = {
+#   lolaritmo = "0x0000000000000000000000000000000000000000" # public payTo, never a key
+# }

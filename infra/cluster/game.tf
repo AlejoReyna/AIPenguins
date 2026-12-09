@@ -379,7 +379,9 @@ resource "kubernetes_network_policy_v1" "game" {
       match_expressions {
         key      = "app"
         operator = "NotIn"
-        values   = ["puffle"]
+        # With x402 on, the gateway and the bots pod get their own ingress
+        # policies (x402.tf), so no other lab pod reaches :8000 or the bridge :9103.
+        values = concat(["puffle"], var.x402_enabled ? ["x402-gateway"] : [], local.x402_bridge ? ["bots"] : [])
       }
     }
     policy_types = ["Ingress"]

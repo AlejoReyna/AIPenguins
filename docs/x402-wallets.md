@@ -369,3 +369,21 @@ Cada PR es independiente, revisable y desplegable sin riesgo para el juego en pr
 - Especificación y SDK de referencia (x402 Foundation): https://github.com/x402-foundation/x402
 - Diseño actual de bots y `SpendLedger`: [docs/bots.md](bots.md)
 - Infraestructura de despliegue en k3s: `infra/cluster/bots.tf`, `infra/cluster/bots-settings.tf`, `infra/cluster/cloudflared.tf`
+
+---
+
+## Activación en k3s (Fase 4)
+
+`infra/cluster/x402.tf` no crea nada mientras `x402_enabled = false` (por defecto). Al activarlo:
+
+1. **Imagen.** El pipeline de releases aún no construye `x402`; se publica a mano desde `containers/x402`:
+   `docker build --platform linux/arm64 -t <registry_prefix>/x402:<tag> . && docker push <registry_prefix>/x402:<tag>`.
+2. **Secret manual** `cdp-facilitator` (claves `CDP_API_KEY_ID`, `CDP_API_KEY_SECRET`). En Base Sepolia es opcional (se usa el facilitador público `x402.org`); en mainnet es obligatorio y el pod no arranca sin él.
+3. **tfvars:** `x402_enabled`, `x402_image_tag`, `x402_network`, `x402_penguin_wallets` (claves = cards de `containers/bots/cast`). El modo `bridge` exige `bots_provider_mode = "api"`; `stub` solo existe en Sepolia. El plan falla si falta algo de esto.
+4. **Cloudflare Tunnel:** hostname público (p. ej. `pay.<dominio>`) → `http://x402-gateway.clubpenguin.svc.cluster.local:8000`, con regla de ruta `^/(penguins|healthz)`; **nunca** `/metrics` (el gateway además responde 404 a `/metrics` cuando llega por Cloudflare).
+
+Qué cambia en recursos existentes solo con `x402_enabled = true`:
+- `bots`: puerto `9103` y `BOTS_X402_BRIDGE_PORT=9103` (con `x402_backend = "bridge"`).
+- `game-ingress`: excluye `x402-gateway` y `bots`, que pasan a tener políticas propias: al gateway solo llegan `cloudflared` y Prometheus (`x402-from-cloudflared`); al puente `:9103` solo el gateway (`bots-from-x402`); `bots-metrics` sigue admitiendo `:9102` desde `monitoring-lab`. Así `X402_TRUST_CF_CONNECTING_IP=true` es seguro: nadie más alcanza el pod para falsificar esa cabecera.
+
+Apagar después de haberlo activado: el PVC `x402-payments` tiene `prevent_destroy` (es el registro de auditoría de cobros), así que `x402_enabled = false` hará fallar el plan. Primero respalda los `payments-*.jsonl`, luego quita el `prevent_destroy` a mano o saca el PVC del estado (`terraform state rm`).
