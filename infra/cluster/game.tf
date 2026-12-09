@@ -379,7 +379,7 @@ resource "kubernetes_network_policy_v1" "game" {
       match_expressions {
         key      = "app"
         operator = "NotIn"
-        values   = ["puffle"]
+        values   = ["puffle", "postgres", "redis"]
       }
     }
     policy_types = ["Ingress"]
@@ -407,6 +407,60 @@ resource "kubernetes_network_policy_v1" "game" {
           port     = tostring(ports.value)
           protocol = "TCP"
         }
+      }
+    }
+  }
+}
+
+resource "kubernetes_network_policy_v1" "postgres_ingress" {
+  count = var.game_enabled ? 1 : 0
+  metadata {
+    name      = "postgres-ingress"
+    namespace = local.game_namespace
+  }
+  spec {
+    pod_selector { match_labels = { app = "postgres" } }
+    policy_types = ["Ingress"]
+    ingress {
+      from {
+        pod_selector {
+          match_expressions {
+            key      = "app"
+            operator = "In"
+            values   = ["login", "glaciar", "dash"]
+          }
+        }
+      }
+      ports {
+        port     = "5432"
+        protocol = "TCP"
+      }
+    }
+  }
+}
+
+resource "kubernetes_network_policy_v1" "redis_ingress" {
+  count = var.game_enabled ? 1 : 0
+  metadata {
+    name      = "redis-ingress"
+    namespace = local.game_namespace
+  }
+  spec {
+    pod_selector { match_labels = { app = "redis" } }
+    policy_types = ["Ingress"]
+    ingress {
+      from {
+        pod_selector {
+          match_expressions {
+            key      = "app"
+            operator = "In"
+            values   = ["login", "glaciar", "dash", "exporter"]
+          }
+        }
+      }
+      ports {
+        port     = "6379"
+        protocol = "TCP"
       }
     }
   }

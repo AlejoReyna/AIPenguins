@@ -12,7 +12,7 @@ variable "cloudflared_enabled" {
 
 variable "cloudflared_image" {
   type    = string
-  default = "cloudflare/cloudflared:2026.10.7"
+  default = "cloudflare/cloudflared:2026.12.0"
 }
 
 resource "kubernetes_deployment_v1" "cloudflared" {
@@ -49,7 +49,9 @@ resource "kubernetes_deployment_v1" "cloudflared" {
             run_as_non_root            = true
             run_as_user                = 65532
             allow_privilege_escalation = false
+            read_only_root_filesystem  = true
             capabilities { drop = ["ALL"] }
+            seccomp_profile { type = "RuntimeDefault" }
           }
         }
       }
