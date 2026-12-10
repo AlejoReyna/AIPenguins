@@ -141,13 +141,17 @@ class RollbackScopeTests(unittest.TestCase):
 
 
 class LiveConfigMapAdoptionTests(unittest.TestCase):
-    def plan(self):
-        old = {'metadata': [{'name': 'bots-cast', 'namespace': 'clubpenguin'}]}
-        changes = [resource(plan_gate.LIVE_CAST_PREVIOUS, ['forget'], old, {})]
-        for address, identifier in plan_gate.LIVE_ADOPTIONS.items():
+    def plan(self, pairs=None):
+        pairs = plan_gate.LIVE_PAIRS if pairs is None else pairs
+        changes = []
+        for old, new in pairs:
+            namespace, name = plan_gate.LIVE_PREVIOUS[old].split('/')
+            changes.append(resource(old, ['forget'],
+                                    {'metadata': [{'name': name, 'namespace': namespace}]}, {}))
+            identifier = plan_gate.LIVE_ADOPTIONS[new]
             namespace, name = identifier.split('/')
             existing = {'metadata': [{'name': name, 'namespace': namespace}], 'data': {}}
-            adoption = resource(address, ['no-op'], existing, existing)
+            adoption = resource(new, ['no-op'], existing, existing)
             adoption['change']['importing'] = {'id': identifier}
             changes.append(adoption)
         bots = deployment(plan_gate.BOTS_DEPLOYMENT, 'bots-old', 'bots-new', 'bots')
@@ -157,28 +161,46 @@ class LiveConfigMapAdoptionTests(unittest.TestCase):
             ]
         return [*changes, bots]
 
-    def test_exact_state_only_adoption_and_reviewed_checksum_are_allowed(self):
+    def test_configmap_pairs_can_be_adopted_independently(self):
+        # The cast pair was already applied; a later plan only carries the web pair.
+        _, verdict = gate(self.plan(pairs=[plan_gate.LIVE_PAIRS[1]]), expect='images-only')
+        self.assertEqual(verdict['blocked'], [])
         _, verdict = gate(self.plan(), expect='images-only')
         self.assertEqual(verdict['blocked'], [])
 
-    def test_missing_or_modified_import_and_unexpected_pod_changes_are_blocked(self):
-        plan = self.plan()
-        self.assertTrue(gate(plan[1:], expect='images-only')[1]['blocked'])
-        self.assertTrue(gate(plan[:-2] + plan[-1:], expect='images-only')[1]['blocked'])
-        plan[1]['change']['actions'] = ['update']
+    def test_a_half_adoption_pair_is_blocked(self):
+        plan = self.plan(pairs=[plan_gate.LIVE_PAIRS[1]])
+        forget = [item for item in plan if item['address'] == plan_gate.LIVE_PAIRS[1][0]]
+        self.assertTrue(gate([*forget, plan[-1]], expect='images-only')[1]['blocked'])
+
+    def test_replacing_the_managed_old_configmap_is_blocked(self):
+        # This is what Terraform plans when an import block targets an address that still holds
+        # the old object: the import is ignored and the ConfigMap is replaced.
+        plan = [resource(plan_gate.LIVE_PAIRS[1][0], ['delete', 'create']),
+                deployment('kubernetes_deployment_v1.web[0]', 'web-old', 'web-new', 'web')]
         self.assertTrue(gate(plan, expect='images-only')[1]['blocked'])
-        plan = self.plan()
+
+    def test_modified_import_and_unexpected_pod_changes_are_blocked(self):
+        plan = self.plan(pairs=[plan_gate.LIVE_PAIRS[1]])
+        plan[0]['change']['actions'] = ['update']
+        self.assertTrue(gate(plan, expect='images-only')[1]['blocked'])
+        plan = self.plan(pairs=[plan_gate.LIVE_PAIRS[1]])
+        plan[1]['change']['importing']['id'] = 'clubpenguin/unrelated'
+        self.assertTrue(gate(plan, expect='images-only')[1]['blocked'])
+        plan = self.plan(pairs=[plan_gate.LIVE_PAIRS[1]])
         plan[-1]['change']['after']['spec'][0]['template'][0]['spec'][0]['service_account_name'] = 'other'
         self.assertTrue(gate(plan, expect='images-only')[1]['blocked'])
 
-    def test_another_checksum_or_import_target_is_blocked(self):
-        plan = self.plan()
+    def test_another_checksum_is_blocked(self):
+        plan = self.plan(pairs=[plan_gate.LIVE_PAIRS[1]])
         plan[-1]['change']['after']['spec'][0]['template'][0]['metadata'][0]['annotations'][
             'checksum/cast'] = 'unreviewed'
         self.assertTrue(gate(plan, expect='images-only')[1]['blocked'])
-        plan = self.plan()
-        plan[1]['change']['importing']['id'] = 'clubpenguin/unrelated'
-        self.assertTrue(gate(plan, expect='images-only')[1]['blocked'])
+
+    def test_import_of_an_unknown_address_is_blocked(self):
+        adoption = resource('kubernetes_config_map_v1.surprise[0]', ['no-op'])
+        adoption['change']['importing'] = {'id': 'clubpenguin/surprise'}
+        self.assertTrue(gate([adoption], expect='images-only')[1]['blocked'])
 
 
 class RegistryMigrationTests(unittest.TestCase):

@@ -175,7 +175,10 @@ jobs:
       TF_VAR_bots_monthly_spend_cap_usd: '30.00'
       TF_VAR_bots_memory_limit: 320Mi
       TF_VAR_bots_cpu_limit: 500m
-      TF_VAR_bots_timezone: America/Mexico_City
+      # The Pi still runs the default UTC ("pending owner choice" in bots-settings.tf). Using
+      # America/Mexico_City here only for CD made every images-only plan look like a config
+      # change and get blocked. Change both together, in a PR, if the owner picks a time zone.
+      TF_VAR_bots_timezone: UTC
       # Matches the operator's CP_DIALOG_FEED_ENABLED (deploy.env); the sidecar, its PVC and the
       # switch ConfigMap are applied by the operator plan, and CD keeps them from being retired.
       TF_VAR_dialog_feed_enabled: 'true'

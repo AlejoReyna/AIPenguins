@@ -54,12 +54,23 @@ CLOUDFLARED = {
 KIND = {('create',): 'create', ('update',): 'update', ('delete',): 'delete', ('read',): 'read', ('no-op',): 'no-op',
         ('delete', 'create'): 'replace', ('create', 'delete'): 'replace'}
 
-# One-time adoption of the live ConfigMaps installed before PR #83.
-LIVE_CAST_PREVIOUS = 'kubernetes_config_map_v1.bots_cast[0]'
+# One-time adoption of the live ConfigMaps installed before PR #83. Each pair is independent:
+# a later plan may only carry the imports that are still missing, so the gate accepts any subset
+# of these state-only steps instead of requiring the whole original batch again.
 LIVE_ADOPTIONS = {
     'kubernetes_config_map_v1.bots_cast_live[0]': 'clubpenguin/bots-cast-party-on-demand',
+    'kubernetes_config_map_v1.web_cache_startup_v3[0]': 'clubpenguin/web-cache-startup-v3',
+}
+LIVE_PREVIOUS = {
+    'kubernetes_config_map_v1.bots_cast[0]': 'clubpenguin/bots-cast',
     'kubernetes_config_map_v1.web_cache_startup[0]': 'clubpenguin/web-cache-startup-v2',
 }
+# Old address that is forgotten and the new address that is imported for the same adoption.
+# Either both state-only steps appear in the plan or neither does.
+LIVE_PAIRS = (
+    ('kubernetes_config_map_v1.bots_cast[0]', 'kubernetes_config_map_v1.bots_cast_live[0]'),
+    ('kubernetes_config_map_v1.web_cache_startup[0]', 'kubernetes_config_map_v1.web_cache_startup_v3[0]'),
+)
 BOTS_DEPLOYMENT = 'kubernetes_deployment_v1.bots[0]'
 CAST_CHECKSUM_PATH = 'spec[0].template[0].metadata[0].annotations.checksum/cast'
 CAST_CHECKSUM_CHANGE = (
@@ -141,7 +152,7 @@ def live_migration_step(address, kind, before, after, importing):
         object_id = f"{metadata.get('namespace')}/{metadata.get('name')}"
         if kind == 'import':
             return importing.get('id') == object_id == LIVE_ADOPTIONS.get(address)
-        return address == LIVE_CAST_PREVIOUS and object_id == 'clubpenguin/bots-cast'
+        return LIVE_PREVIOUS.get(address) == object_id
     if address == BOTS_DEPLOYMENT and kind == 'update' and not importing:
         try:
             checksums = tuple(doc['spec'][0]['template'][0]['metadata'][0]['annotations']['checksum/cast']
@@ -209,9 +220,11 @@ def classify(changes, live=None, allow_destructive=(), expect=None):
     if expect in EXPECTATIONS:
         adoption_steps = {item['address'] for item in changes
                           if item['kind'] in ('import', 'forget') and item.get('live_migration_step')}
-        adopting_live = expect == 'images-only' and adoption_steps == {*LIVE_ADOPTIONS, LIVE_CAST_PREVIOUS}
+        pairs_complete = all((old in adoption_steps) == (new in adoption_steps) for old, new in LIVE_PAIRS)
+        adopting_live = (expect == 'images-only' and bool(adoption_steps) and pairs_complete
+                         and adoption_steps <= {*LIVE_ADOPTIONS, *LIVE_PREVIOUS})
         if adopting_live:
-            notes.append('Adopting the two existing ConfigMaps and retaining the previous ConfigMap on the cluster.')
+            notes.append('Adopting existing ConfigMaps and retaining superseded ConfigMaps on the cluster.')
         for item in changes:
             paths = item['paths']
             if adopting_live and item.get('live_migration_step'):
