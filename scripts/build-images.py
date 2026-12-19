@@ -134,7 +134,7 @@ def main():
                 command += ['--label', f'org.opencontainers.image.revision={commit}']
             if component == 'web' and args.web_media == 'stub':
                 command += ['--label', 'clubpenguin.test-only=stub-media']
-            command += ['-t', f'clubpenguin/{component}:{tags[component]}', f'containers/{component}']
+            command += ['-t', f'clubpenguin/{component}:{tags[component]}', release.component_dir(component)]
             subprocess.run(command, check=True, cwd=root)
             if component == 'web':
                 shutil.rmtree(client_dir)

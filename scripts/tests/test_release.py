@@ -125,6 +125,21 @@ class FingerprintTests(unittest.TestCase):
         self.commit()
         self.assertIn('bots', release.enabled_components(self.repo))
 
+    def test_embedder_lives_in_the_bots_tree_and_changes_the_bots_tag(self):
+        (self.repo / 'containers/bots').mkdir()
+        (self.repo / 'containers/bots/Dockerfile').write_text('FROM python\n')
+        self.commit()
+        self.assertNotIn('embedder', release.enabled_components(self.repo))
+        bots_before = release.tag_for('bots', self.repo)
+        (self.repo / 'containers/bots/embedder').mkdir()
+        (self.repo / 'containers/bots/embedder/Dockerfile').write_text('FROM python\n')
+        self.commit()
+        self.assertIn('embedder', release.enabled_components(self.repo))
+        self.assertTrue(release.tag_for('embedder', self.repo).startswith('emb-'))
+        # The bots image embeds the corpus with the embedder's code, so both move together.
+        self.assertNotEqual(bots_before, release.tag_for('bots', self.repo))
+        self.assertEqual(set(release.tracked_files('embedder', self.repo)), {'containers/bots/embedder/Dockerfile'})
+
 
 class PinAndTfvarsTests(unittest.TestCase):
     def test_registry_missing_tag_is_buildable_but_auth_failure_is_not(self):
@@ -161,6 +176,14 @@ class PinAndTfvarsTests(unittest.TestCase):
         manifest['components']['bots'] = {'tag': 'bots-123'}
         self.assertEqual(release.manifest_to_tfvars(manifest, 'h')['bots_image_tag'], 'bots-123')
         manifest['components']['bots']['tag'] = 'latest'
+        with self.assertRaises(SystemExit):
+            release.manifest_to_tfvars(manifest, 'h')
+
+    def test_embedder_image_is_passed_to_terraform_and_validated(self):
+        manifest = self.manifest()
+        manifest['components']['embedder'] = {'tag': 'emb-123'}
+        self.assertEqual(release.manifest_to_tfvars(manifest, 'h')['bots_embedder_image_tag'], 'emb-123')
+        manifest['components']['embedder']['tag'] = 'latest'
         with self.assertRaises(SystemExit):
             release.manifest_to_tfvars(manifest, 'h')
 

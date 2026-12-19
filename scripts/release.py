@@ -45,13 +45,21 @@ COMPONENTS = {
             'contexts': {'media': 'vendor/vanilla-media', 'ruffle': 'vendor/ruffle'}},
     # Appears only when containers/bots/Dockerfile is tracked in Git.
     'bots': {'prefix': 'bots', 'sources': [], 'contexts': {}, 'optional': True},
+    # RAG embedding sidecar for the bots pod (infra/cluster/rag.tf); built from a
+    # subfolder of the bots tree. Appears only when its Dockerfile is tracked.
+    'embedder': {'prefix': 'emb', 'sources': [], 'contexts': {}, 'optional': True,
+                 'dir': 'containers/bots/embedder'},
 }
+
+
+def component_dir(component):
+    return COMPONENTS[component].get('dir', f'containers/{component}')
 
 
 def enabled_components(root=ROOT):
     names = []
     for name, spec in COMPONENTS.items():
-        if spec.get('optional') and not tracked_files(name, root).get('containers/%s/Dockerfile' % name):
+        if spec.get('optional') and not tracked_files(name, root).get('%s/Dockerfile' % component_dir(name)):
             continue
         names.append(name)
     return names
@@ -61,7 +69,7 @@ def tracked_files(component, root=ROOT):
     """Return {relative path: absolute path} for the tracked files of a component."""
     extra = {'runtime': ['experiments/puffle_sim', 'production/puffle', 'production/lab'],
              'web': ['experiments/puffle_sim', 'production/puffle', 'scripts/build-puffle-client.py']}
-    out = run(['git', '-C', str(root), 'ls-files', '-z', '--', f'containers/{component}',
+    out = run(['git', '-C', str(root), 'ls-files', '-z', '--', component_dir(component),
                *extra.get(component, [])],
               quiet=True).stdout
     return {p: Path(root) / p for p in out.split('\0') if p}
@@ -444,6 +452,8 @@ def manifest_to_tfvars(data, public_hostname):
               'web_image_tag': comps['web']['tag']}
     if 'bots' in comps:
         values['bots_image_tag'] = comps['bots']['tag']
+    if 'embedder' in comps:
+        values['bots_embedder_image_tag'] = comps['embedder']['tag']
     for tag in values.values():
         if not TAG_RE.fullmatch(tag) or tag == 'latest':
             fail('Manifest contains an invalid image tag')
