@@ -22,6 +22,7 @@ import math
 import os
 from pathlib import Path
 import random
+import re
 import zlib
 
 from . import cast as cast_mod
@@ -262,6 +263,66 @@ def _parse_recall(raw, env, budget_path):
     return RecallConfig(enabled, path=path, **values)
 
 
+class RagConfig:
+    """Opt-in knowledge retrieval for human-addressed replies (reply graph, director path).
+
+    ``backend`` is ``memory`` (the image's index held in RAM) or ``pgvector`` (the
+    dedicated rag-postgres instance; its DSN comes only from ``BOTS_RAG_DSN``, a Secret).
+    """
+
+    DEFAULTS = {'top_k': 3, 'min_score': 0.35, 'timeout_seconds': 1.5}
+    BACKENDS = ('memory', 'pgvector')
+
+    def __init__(self, enabled=False, backend='memory', embedder_url='http://127.0.0.1:9104',
+                 index_path='/app/knowledge/kb_index.json', dsn=None, **values):
+        self.enabled = enabled
+        self.backend = backend
+        self.embedder_url = embedder_url
+        self.index_path = index_path
+        self.dsn = dsn
+        for key, default in self.DEFAULTS.items():
+            setattr(self, key, values.get(key, default))
+
+    def __repr__(self):
+        return (f'RagConfig(enabled={self.enabled}, backend={self.backend!r}, '
+                f'top_k={self.top_k}, min_score={self.min_score})')  # never the DSN
+
+
+def _parse_rag(raw, env):
+    known = {'enabled', 'backend', 'embedder_url'} | set(RagConfig.DEFAULTS)
+    if not isinstance(raw, dict) or set(raw) - known:
+        raise ConfigError('rag: unknown setting or not an object')
+    enabled = raw.get('enabled', False)
+    if 'BOTS_RAG_ENABLED' in env:
+        flag = str(env['BOTS_RAG_ENABLED']).lower()
+        if flag not in ('true', 'false'):
+            raise ConfigError('BOTS_RAG_ENABLED must be true or false')
+        enabled = flag == 'true'
+    if not isinstance(enabled, bool):
+        raise ConfigError('rag.enabled must be true or false')
+    backend = str(env.get('BOTS_RAG_BACKEND', raw.get('backend', 'memory')))
+    if backend not in RagConfig.BACKENDS:
+        raise ConfigError('rag.backend must be memory or pgvector')
+    embedder_url = str(env.get('BOTS_RAG_EMBEDDER_URL', raw.get('embedder_url', 'http://127.0.0.1:9104')))
+    if not re.fullmatch(r'http://(?:127\.0\.0\.1|localhost):[0-9]{2,5}', embedder_url):
+        raise ConfigError('rag.embedder_url must be a loopback http://host:port (the in-pod sidecar)')
+    dsn = env.get('BOTS_RAG_DSN') or None
+    if enabled and backend == 'pgvector' and not dsn:
+        raise ConfigError('rag.backend pgvector needs BOTS_RAG_DSN from a Secret')
+    top_k = _number(raw, 'top_k', 3, 1, 'rag')
+    if top_k != int(top_k) or top_k > 8:
+        raise ConfigError('rag.top_k must be an integer from 1 to 8')
+    min_score = _number(raw, 'min_score', 0.35, 0, 'rag')
+    if min_score > 1:
+        raise ConfigError('rag.min_score is a cosine similarity (0-1)')
+    timeout = _number(raw, 'timeout_seconds', 1.5, 0.1, 'rag')
+    if timeout > 5:
+        raise ConfigError('rag.timeout_seconds must be at most 5')
+    return RagConfig(enabled, backend=backend, embedder_url=embedder_url,
+                     index_path=str(env.get('BOTS_RAG_INDEX', '/app/knowledge/kb_index.json')),
+                     dsn=dsn, top_k=int(top_k), min_score=min_score, timeout_seconds=timeout)
+
+
 def _parse_life(raw, env):
     if not isinstance(raw, dict) or set(raw) - ({'enabled', 'events', 'autonomous'} | set(LifeConfig.DEFAULTS)):
         raise ConfigError('life: unknown setting or not an object')
@@ -356,7 +417,7 @@ class BotConfig:
 class Config:
     def __init__(self, server, provider, policy, behavior, bots, metrics_port,
                  service=None, catalog=None, output_filter=None, cast_unmatched=(),
-                 dialogue=None, life=None, recall=None, dialog_log=None):
+                 dialogue=None, life=None, recall=None, dialog_log=None, rag=None):
         self.server = server
         self.provider = provider
         self.policy = policy
@@ -370,6 +431,7 @@ class Config:
         self.dialogue = dialogue or DialogueConfig()
         self.life = life or LifeConfig()
         self.recall = recall or RecallConfig()
+        self.rag = rag or RagConfig()
         self.dialog_log = dialog_log if dialog_log is not None else default_dialog_log()
 
 
@@ -670,6 +732,9 @@ def build_config(document, env=None):
     recall_path = str(Path(budget_default).with_name('recall.sqlite'))
     recall = _parse_recall(document.get('recall', {}), env, recall_path)
     dialog_log = _parse_dialog_log(env)
+    rag = _parse_rag(document.get('rag', {}), env)
+    if rag.enabled and not dialogue.enabled:
+        raise ConfigError('rag.enabled requires dialogue.enabled (the reply graph runs in the director)')
     if life.enabled and not dialogue.enabled:
         raise ConfigError('life.enabled requires dialogue.enabled for shared reservations')
     if recall.enabled and not dialogue.enabled:
@@ -818,4 +883,4 @@ def build_config(document, env=None):
                   behavior=behavior, bots=bots, metrics_port=metrics_port,
                   service=service, catalog=catalog, output_filter=output_filter,
                   cast_unmatched=sorted(set(cards) - matched), dialogue=dialogue,
-                  life=life, recall=recall, dialog_log=dialog_log)
+                  life=life, recall=recall, dialog_log=dialog_log, rag=rag)

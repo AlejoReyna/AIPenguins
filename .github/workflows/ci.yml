@@ -57,7 +57,7 @@ jobs:
           python3 scripts/build-images.py --tag "$GITHUB_SHA" --platform linux/amd64
           --components runtime,database,web,bots --web-media stub
       - name: Bot unit tests without network access
-        run: bash scripts/run-bot-tests.sh "clubpenguin/runtime:$GITHUB_SHA"
+        run: bash scripts/run-bot-tests.sh "clubpenguin/bots:$GITHUB_SHA"
       - name: Puffle and production isolation tests without network access
         run: bash scripts/run-puffle-tests.sh "clubpenguin/runtime:$GITHUB_SHA"
       - name: Verify backup and restore with disposable PostgreSQL

@@ -10,7 +10,8 @@ import random
 import re
 from dataclasses import dataclass
 
-from . import actions, as2, orders, safety, spend, text
+from . import actions, as2, orders, reply_graph, safety, spend, text
+from .chat_model import KimiChatModel
 from .provider import ProviderError, SimulatedProvider
 
 GLOBAL_RULES = (
@@ -30,6 +31,9 @@ GLOBAL_RULES = (
     'en do son null, "dance", "wave" y "sit". No hay herramientas. '
     'Nunca devuelvas go, follow, coordenadas ni acciones fuera de esa lista.'
 )
+
+KNOWLEDGE_PREFIX = ('CONOCIMIENTO (datos de referencia de Glaciar; usalos solo si responden lo que '
+                    'pregunta el jugador y no inventes datos que no esten aqui): ')
 
 
 @dataclass(frozen=True)
@@ -74,6 +78,12 @@ class Brain:
         self.output_filter = session.output_filter or safety.OutputFilter()
         self.maximum = min(100, session.behavior.behavior.max_message_length)
         self.memory = session.behavior.memory
+        self._chat_model = None
+
+    @property
+    def retriever(self):
+        """Shared ``retrieval.KnowledgeRetriever``, or None when RAG is off."""
+        return getattr(self.session, 'retriever', None)
 
     def rules(self):
         if not self.session.travel:
@@ -111,14 +121,19 @@ class Brain:
                 'evento': session.director.events.current.get(session.room_id) if session.director and session.director.events else None,
                 'max_caracteres': self.maximum}
 
-    def messages(self, sender_id, message, *, greeting=False, now=None, group=False, heard=()):
-        """``group``: the line was aimed at everyone; ``heard``: (nickname, line) already said to it."""
+    def messages(self, sender_id, message, *, greeting=False, now=None, group=False, heard=(), knowledge=()):
+        """``group``: the line was aimed at everyone; ``heard``: (nickname, line) already said to it;
+        ``knowledge``: retrieved ``Document`` chunks, sent as data after the situation."""
         # The first two messages are byte-for-byte stable across human turns.
         messages = [
             {'role': 'system', 'content': self.rules()},
             {'role': 'system', 'content': 'FICHA (datos): ' + json.dumps(self.profile(), ensure_ascii=False, sort_keys=True)},
             {'role': 'system', 'content': 'SITUACION (datos): ' + json.dumps(self.situation(now), ensure_ascii=False, sort_keys=True)},
         ]
+        if knowledge:
+            messages.append({'role': 'system', 'content': KNOWLEDGE_PREFIX + json.dumps(
+                [{'tema': doc.metadata.get('section', ''), 'dato': doc.page_content} for doc in knowledge],
+                ensure_ascii=False)})
         messages.extend(self.memory.context(sender_id))
         recall = getattr(self.session, 'recall', None)
         if recall is not None:
@@ -205,27 +220,19 @@ class Brain:
 
     async def reply(self, sender_id, message, *, priority=spend.P0, model=True, greeting=False,
                     group=False, heard=()):
-        if asks_about_ai(message) and not greeting:
-            english = bool(re.search(r'\b(?:are you|are u|you are|am i talking to)\b', text.fold(message)))
-            phrase = (f'Yes, I am AI. Here I am {self.bot.nickname}.' if english
-                      else f'Si, soy una IA. Aqui soy {self.bot.nickname}.')
-            if len(phrase) > self.maximum:
-                phrase = ('Yes, I am an AI playing with you.' if english
-                          else 'Si, soy una IA que juega contigo en la isla.')
-            return await self.safe(phrase)
-        if not model:
-            return await self.safe(self.local_line(greeting))
-        try:
-            raw, _usage = await self.session.provider.complete(
-                self.messages(sender_id, message, greeting=greeting, group=group, heard=heard),
-                priority=priority)
-        except ProviderError:
-            await self.session.metrics.fallback_used(self.bot.index)
-            return await self.safe(self.local_line(greeting))
-        if isinstance(self.session.provider, SimulatedProvider):
-            return await self.safe(self.local_line(greeting))
-        say, action = parse_reply(raw, allow_travel=self.session.travel is not None)
-        return await self.safe(say, action, 'llm')
+        """One human-addressed turn through the LangGraph reply graph (``reply_graph``)."""
+        state = await reply_graph.REPLY_GRAPH.ainvoke(
+            {'sender_id': sender_id, 'message': str(message), 'greeting': greeting, 'group': group,
+             'heard': tuple(heard), 'priority': priority, 'model': model},
+            config={'configurable': {'brain': self}})
+        return state['answer']
+
+    def chat_model(self):
+        """The session's provider behind LangChain's chat-model interface (cached per provider)."""
+        provider = self.session.provider
+        if self._chat_model is None or self._chat_model.provider is not provider:
+            self._chat_model = KimiChatModel(provider=provider)
+        return self._chat_model
 
     async def scene(self, others, maximum=None):
         """One P2 completion for a short bot-to-bot conversation that ends on its own.

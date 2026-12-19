@@ -259,7 +259,7 @@ def build(args):
         if 'bots' in comps:
             test += ['--bots-tag', comps['bots']['tag']]
             run(['bash', str(ROOT / 'scripts/run-bot-tests.sh'),
-                 f'clubpenguin/runtime:{comps["runtime"]["tag"]}'], timeout=1800)
+                 f'clubpenguin/bots:{comps["bots"]["tag"]}'], timeout=1800)
         result = run(test, timeout=1800)
         print(result.stdout.strip())
         run(['bash', str(ROOT / 'scripts/run-puffle-tests.sh'),

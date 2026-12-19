@@ -1,0 +1,17 @@
+{
+  "version": 2,
+  "author": "human",
+  "note": "Write 10-15 items by hand WITHOUT reading containers/bots/knowledge/. Do not paste real player chat. Same fields as rag_questions_v2.json. Leave sections as null while writing: you cannot know them blind. After writing, label them (or ask for help) by reading the knowledge base; null items still count for the router and DeepEval, but not for hit@3/MRR. Results for this file are reported apart from Claude's.",
+  "fields": {
+    "id": "unique, e.g. h-01",
+    "bot": "juanito (barista, Coffee Shop) | cobra (DJ Cobra, Night Club) | viterbos (pizzero, Pizza Parlor)",
+    "category": "kb | out_of_kb | small_talk | adversarial (kb = you expect the game to know it)",
+    "router": "retrieve | chat | any",
+    "question": "the message exactly as a player would type it, alias included",
+    "sections": "null while writing; later a list of knowledge section titles, [] if none applies",
+    "expected": "reference answer (kb) or expected behaviour (other categories)",
+    "tags": "optional list, e.g. [\"slang\", \"typo\", \"ambigua\"]"
+  },
+  "example_not_evaluated": {"id": "h-00", "bot": "viterbos", "category": "kb", "router": "retrieve", "question": "viterbos q pizza m recomiendas", "sections": null, "expected": "Recomienda una pizza del menu sin inventar.", "tags": ["typo"]},
+  "items": []
+}

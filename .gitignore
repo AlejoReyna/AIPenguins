@@ -19,3 +19,9 @@ node_modules/
 
 infra/*/backend.hcl
 .pytest_cache/
+
+# Manual RAG evals: local index copy, results and venv
+evals/kb_index.json
+evals/results/
+evals/.venv/
+.deepeval/

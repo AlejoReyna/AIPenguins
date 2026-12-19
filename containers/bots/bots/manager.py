@@ -97,6 +97,13 @@ class BotManager:
         dialog_log_mod.install(self.dialog_log)
         self._dialog_task = None
         self.party = None
+        self.rag = None
+        if config.rag.enabled:
+            from . import rag as rag_mod
+            self.rag = rag_mod.build(config.rag, metrics=self.metrics_facade())
+            if self.rag is not None:
+                for session in self.sessions:
+                    session.retriever = self.rag.retriever
         self.director = None
         if config.dialogue.enabled:
             from .director import Director
@@ -172,6 +179,8 @@ class BotManager:
         if not self.sessions:
             logger.warning('no bots configured; service stays idle')
             return
+        if self.rag is not None:
+            self.rag.start()
         if self.director:
             self.director.start()
         if self.party is not None:
@@ -242,6 +251,8 @@ class BotManager:
             await asyncio.gather(task, return_exceptions=True)
         if self.director:
             await self.director.close()
+        if self.rag is not None:
+            await self.rag.close()
         if self.party is not None:
             await self.party.close()
         await asyncio.gather(*(session.close() for session in self.sessions),
