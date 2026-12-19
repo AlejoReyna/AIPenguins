@@ -1,7 +1,8 @@
 # Reply graph and knowledge retrieval (LangGraph, LangChain, RAG)
 
-Status (2026-12-17): implemented and tested on branch `feat/bots-rag-langgraph`. **Not deployed.**
-Retrieval is off by default (`bots_rag_enabled = false`). Deploying the new bots image changes one
+Status (2026-12-18): **on in production** with the in-memory backend (`bots_rag_enabled = true`,
+`bots_rag_backend = "memory"`, set in `ci.yml`). The Terraform default is still off.
+On the Pi the embedder needed a 1Gi limit: 768Mi was OOM-killed while it loaded the model. Deploying the new bots image changes one
 thing even with RAG off: human-addressed replies run through the LangGraph graph below instead
 of the inline code in `Brain.reply`. Behaviour is the same and the 476 existing tests still pass.
 
