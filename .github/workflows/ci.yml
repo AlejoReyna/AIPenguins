@@ -173,7 +173,13 @@ jobs:
       TF_VAR_world_capacity: '60'
       TF_VAR_bots_daily_spend_cap_usd: '1.00'
       TF_VAR_bots_monthly_spend_cap_usd: '30.00'
-      TF_VAR_bots_memory_limit: 320Mi
+      TF_VAR_bots_memory_limit: 384Mi
+      # Knowledge retrieval (infra/cluster/rag.tf), on since 2026-12-18. The embedder tag comes
+      # from the release manifest. 768Mi OOM-killed the embedder on the Pi while it loaded the
+      # model (it settles near 585Mi), so its limit is 1Gi.
+      TF_VAR_bots_rag_enabled: 'true'
+      TF_VAR_bots_rag_backend: memory
+      TF_VAR_bots_embedder_memory_limit: 1Gi
       TF_VAR_bots_cpu_limit: 500m
       # The Pi still runs the default UTC ("pending owner choice" in bots-settings.tf). Using
       # America/Mexico_City here only for CD made every images-only plan look like a config

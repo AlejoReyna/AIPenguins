@@ -38,9 +38,9 @@ variable "bots_embedder_image_tag" {
 }
 
 variable "bots_embedder_memory_limit" {
-  description = "Measured 575-605 MiB RSS on ARM64 with paraphrase-multilingual-MiniLM-L12-v2."
+  description = "Settles at 575-605 MiB RSS on ARM64 with paraphrase-multilingual-MiniLM-L12-v2; 768Mi was OOM-killed on the Pi while loading the model."
   type        = string
-  default     = "768Mi"
+  default     = "1Gi"
 }
 
 variable "rag_postgres_image" {
