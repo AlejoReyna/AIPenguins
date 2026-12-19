@@ -1,0 +1,5 @@
+# Manual RAG evals only (never CI). Install in a separate venv:
+#   uv venv evals/.venv -p 3.12 && uv pip install -p evals/.venv/bin/python -r evals/requirements-deepeval.txt
+deepeval==4.3.7
+langchain-core==1.9.5
+langgraph==1.3.4

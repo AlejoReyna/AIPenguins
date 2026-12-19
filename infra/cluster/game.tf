@@ -416,7 +416,9 @@ resource "kubernetes_network_policy_v1" "game" {
         # With x402 on, the gateway and the bots pod get their own ingress
         # policies (x402.tf), so no other lab pod reaches :8000 or the bridge :9103.
         # PostgreSQL and Redis have their own policies below.
-        values = concat(["puffle", "postgres", "redis"], var.x402_enabled ? ["x402-gateway"] : [], local.x402_bridge ? ["bots"] : [])
+        # rag-postgres (rag.tf) admits only the bots pod.
+        values = concat(["puffle", "postgres", "redis"], var.x402_enabled ? ["x402-gateway"] : [], local.x402_bridge ? ["bots"] : [],
+        local.rag_pgvector ? ["rag-postgres"] : [])
       }
     }
     policy_types = ["Ingress"]

@@ -173,6 +173,7 @@ resource "kubernetes_deployment_v1" "bots" {
               var.bots_max_concurrent == null ? {} : { BOTS_MAX_CONCURRENT = tostring(var.bots_max_concurrent) },
               var.bots_blocklist_config_map == null ? {} : { BOTS_BLOCKLIST_FILE = "/etc/bots-filter/blocklist.txt" },
               local.x402_bridge ? { BOTS_X402_BRIDGE_PORT = "9103" } : {},
+              local.rag_enabled ? { BOTS_RAG_ENABLED = "true", BOTS_RAG_BACKEND = var.bots_rag_backend } : {},
               local.party_env
             )
             content {
@@ -199,6 +200,18 @@ resource "kubernetes_deployment_v1" "bots" {
           env {
             name  = "BOTS_DIALOG_LOG_SWITCH"
             value = "/etc/bots-dialog/enabled"
+          }
+          dynamic "env" {
+            for_each = local.rag_pgvector ? [1] : []
+            content {
+              name = "BOTS_RAG_DSN"
+              value_from {
+                secret_key_ref {
+                  name = kubernetes_secret_v1.rag_postgres[0].metadata[0].name
+                  key  = "BOTS_RAG_DSN"
+                }
+              }
+            }
           }
           dynamic "env" {
             for_each = var.bots_provider_mode == "api" ? [1] : []
@@ -278,6 +291,35 @@ resource "kubernetes_deployment_v1" "bots" {
             period_seconds        = 15
           }
         }
+        # Embedding sidecar (rag.tf): loopback-only, no credentials, no egress of its own.
+        # Kubelet probes reach the pod IP, not loopback, so the probe runs inside it.
+        dynamic "container" {
+          for_each = local.rag_enabled ? [1] : []
+          content {
+            name  = "embedder"
+            image = "${local.registry}/embedder:${var.bots_embedder_image_tag}"
+            security_context {
+              run_as_user                = 10002
+              run_as_group               = 10002
+              allow_privilege_escalation = false
+              read_only_root_filesystem  = true
+              capabilities { drop = ["ALL"] }
+            }
+            resources {
+              requests = { cpu = "25m", memory = "512Mi" }
+              limits   = { cpu = "500m", memory = var.bots_embedder_memory_limit }
+            }
+            readiness_probe {
+              exec { command = ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9104/healthz', timeout=2)"] }
+              period_seconds  = 30
+              timeout_seconds = 5
+            }
+            volume_mount {
+              name       = "embedder-tmp"
+              mount_path = "/tmp"
+            }
+          }
+        }
         volume {
           name = "credentials"
           secret {
@@ -296,6 +338,13 @@ resource "kubernetes_deployment_v1" "bots" {
         volume {
           name = "dialog-switch"
           config_map { name = kubernetes_config_map_v1.bots_dialog_log[0].metadata[0].name }
+        }
+        dynamic "volume" {
+          for_each = local.rag_enabled ? [1] : []
+          content {
+            name = "embedder-tmp"
+            empty_dir { size_limit = "16Mi" }
+          }
         }
         dynamic "volume" {
           for_each = var.bots_cast_enabled ? [1] : []
@@ -400,6 +449,18 @@ resource "kubernetes_network_policy_v1" "bots_egress" {
       ports {
         port     = "9876"
         protocol = "TCP"
+      }
+    }
+    dynamic "egress" {
+      for_each = local.rag_pgvector ? [1] : []
+      content {
+        to {
+          pod_selector { match_labels = { app = "rag-postgres" } }
+        }
+        ports {
+          port     = "5432"
+          protocol = "TCP"
+        }
       }
     }
     dynamic "egress" {

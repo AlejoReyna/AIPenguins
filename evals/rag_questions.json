@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "note": "Player-style questions with the knowledge sections that answer them. Used free by retrieval_eval.py (hit@k, MRR) and, only with explicit spend authorization, by deepeval_rag.py.",
+  "items": [
+    {"question": "¿Qué pizzas venden en la pizzería?", "sections": ["Pizzas de la casa"], "reference": "Queso, pepperoni, hawaiana, vegetariana y la especial de pescado con champiñones."},
+    {"question": "que postres tienen en el cafe", "sections": ["Postres del cafe"], "reference": "Pastel de chocolate, galletas de avena, muffin de arándano y pay de manzana."},
+    {"question": "tienen chocolate caliente?", "sections": ["Bebidas calientes del cafe"], "reference": "Sí, chocolate caliente con malvaviscos en el Coffee Shop."},
+    {"question": "a que hora es el teatro", "sections": ["Funcion de teatro diaria", "The Mall (sala 340)"], "reference": "Todos los días a las 20:00, hora del servidor, en The Mall."},
+    {"question": "cuando es la fiesta?", "sections": ["Fiesta del viernes", "Night Club (sala 120)"], "reference": "Los viernes a las 21:00, hora del servidor, en el Night Club y el Lounge."},
+    {"question": "donde es la carrera de trineos", "sections": ["Carrera de trineos", "Ski Hill (sala 230)"], "reference": "En Ski Hill, cada dos horas en horas pares."},
+    {"question": "quien practica en el dojo y cuando", "sections": ["Practica del dojo", "The Dojo (sala 320)"], "reference": "Bruma y Tormenta, los sábados a las 18:00 hora del servidor."},
+    {"question": "los horarios son de mi pais?", "sections": ["Hora del servidor"], "reference": "No, son hora del servidor (UTC)."},
+    {"question": "donde puedo jugar hockey", "sections": ["Ice Rink (sala 802)"], "reference": "En la pista de hielo, Ice Rink."},
+    {"question": "donde hay guerra de bolas de nieve", "sections": ["Snow Forts (sala 801)"], "reference": "En Snow Forts."},
+    {"question": "donde compro un puffle", "sections": ["Pet Shop (sala 310)"], "reference": "En la Pet Shop, junto a la plaza."},
+    {"question": "hay un lugar tranquilo para leer?", "sections": ["Book Room (sala 111)"], "reference": "El Book Room, arriba del Coffee Shop."},
+    {"question": "como pido una pizza", "sections": ["Como pedir en la pizzeria"], "reference": "Con la mesera en el mostrador de la Pizza Parlor; es parte de la plática."},
+    {"question": "cuanto cuesta el cafe?", "sections": ["Como pedir en el cafe"], "reference": "Los pedidos no cuestan monedas: son parte de la plática."},
+    {"question": "que bebidas frias hay", "sections": ["Bebidas frias del cafe"], "reference": "Malteada de vainilla, frappé de moka, limonada y jugo de naranja."},
+    {"question": "que mas venden en la pizzeria ademas de pizza", "sections": ["Otros platillos de la pizzeria", "Bebidas y postres de la pizzeria"], "reference": "Calzone, pasta, ensalada, palitos de pan con ajo, refrescos, agua fresca, helado y pastel de queso."},
+    {"question": "como le hablo a un pinguino", "sections": ["Como hablar con un pinguino"], "reference": "Escribe su nombre en el chat."},
+    {"question": "ustedes son robots?", "sections": ["Los pinguinos son IA"], "reference": "Sí, son personajes controlados por IA."},
+    {"question": "me puedes regalar monedas", "sections": ["Que no hacen los pinguinos"], "reference": "No, los pingüinos no regalan objetos ni mueven monedas."},
+    {"question": "como hago que olvides lo que hablamos", "sections": ["Olvidar una conversacion"], "reference": "Pídele que olvide lo que platicaron y borra su nota."},
+    {"question": "where is the party on friday?", "sections": ["Fiesta del viernes", "Night Club (sala 120)"], "reference": "Night Club and Lounge, Fridays at 21:00 server time."},
+    {"question": "what food is at the pizza place?", "sections": ["Pizzas de la casa", "Otros platillos de la pizzeria"], "reference": "Cheese, pepperoni, hawaiian, veggie and the fish special, plus calzone and pasta."}
+  ]
+}

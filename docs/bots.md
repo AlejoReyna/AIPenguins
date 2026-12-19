@@ -4,8 +4,9 @@
 Glaciar world. Each penguin is a normal game client: it logs in with its own account, joins
 rooms, walks, dances and chats over the same AS2 protocol a browser uses, so Houdini needs no
 changes and moderators can mute or kick a bot like any other player. The service is one
-process with standard-library code only, run as a single replica with the `Recreate` strategy,
-because each account must have exactly one owner.
+process, run as a single replica with the `Recreate` strategy, because each account must have
+exactly one owner. It was standard-library only until the reply graph: it now pins LangGraph,
+LangChain core and psycopg (see [Reply graph and knowledge retrieval](bots-rag.md)).
 
 ## Design principles
 
@@ -51,6 +52,8 @@ flowchart LR
 | `world.py` | Shared in-process model: who is in each room, humans versus bots, positions |
 | `director.py` | One dialogue owner per room: replies, greetings, short scenes, travel reservations |
 | `brain.py` | Stable prompt layers, data-only human turns, closed pose outputs |
+| `reply_graph.py`, `chat_model.py` | One human-addressed reply as a LangGraph `StateGraph`; the provider behind LangChain's `BaseChatModel` ([design](bots-rag.md)) |
+| `knowledge.py`, `retrieval.py`, `embeddings.py`, `vectorstore.py`, `rag.py` | Opt-in RAG: markdown corpus, local router, sidecar embeddings, in-memory or pgvector store |
 | `provider.py`, `http_client.py` | Moonshot client with bounded retries and cancellable sockets, plus a simulated provider |
 | `spend.py` | USD spend ledger (see [Spend control](#spend-control)) |
 | `text.py`, `safety.py` | Input sanitation, mention matching, output filtering |

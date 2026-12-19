@@ -72,6 +72,7 @@ class BotSession:
         self.output_filter = output_filter  # safety.OutputFilter, or None for the default
         self.director = None  # opt-in Phase 2; otherwise the legacy reply pipeline owns chat
         self.recall = None  # shared Phase 4 store, or None
+        self.retriever = None  # shared retrieval.KnowledgeRetriever when RAG is on
         self.travel = None
         self.traveling = False
         self.body_lock = asyncio.Lock()

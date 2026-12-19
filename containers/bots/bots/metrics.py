@@ -32,6 +32,9 @@ SPEND_RATIO = 'bots_spend_cap_ratio'
 SPEND_DENIED = 'bots_spend_denied_total'
 SPEND_LEDGER_OK = 'bots_spend_ledger_ok'
 OUTPUT_FILTERED = 'bots_output_filtered_total'
+RAG_RETRIEVALS = 'bots_rag_retrievals_total'
+RAG_SECONDS = 'bots_rag_retrieval_seconds_total'
+GRAPH_ROUTES = 'bots_reply_graph_routes_total'
 BOTS_IN_ROOM = 'bots_in_room'
 BOTS_PLANNED = 'bots_planned'
 BOTS_OVERLAPPING = 'bots_overlapping_pairs'
@@ -80,6 +83,9 @@ HELP_TEXTS = {
     SPEND_DENIED: 'Provider requests refused by the spend ledger, by bounded reason',
     SPEND_LEDGER_OK: 'Whether the spend ledger could be saved the last time (1) or not (0)',
     OUTPUT_FILTERED: 'Model replies replaced by a local line, by bounded filter reason',
+    RAG_RETRIEVALS: 'Knowledge retrievals by result (hit, miss, error, timeout, disabled)',
+    RAG_SECONDS: 'Seconds spent in knowledge retrieval; divide by the retrievals count for the mean',
+    GRAPH_ROUTES: 'Reply-graph paths taken, by route (knowledge, chat, ai_question, local, fallback)',
     BOTS_IN_ROOM: 'Bot sessions currently inside each room',
     BOTS_PLANNED: 'Bot sessions whose home is each room',
     BOTS_OVERLAPPING: 'Pairs with at least one bot standing closer than 45 px, per room',
@@ -107,6 +113,7 @@ _STANDARD_SERIES = (
     (PROVIDER_PROMPT_TOKENS, 'counter'), (PROVIDER_COMPLETION_TOKENS, 'counter'),
     (BOTS_REPLIES, 'counter'), (SPEND_MICROS, 'counter'), (SPEND_RATIO, 'gauge'),
     (SPEND_DENIED, 'counter'), (SPEND_LEDGER_OK, 'gauge'), (OUTPUT_FILTERED, 'counter'),
+    (RAG_RETRIEVALS, 'counter'), (RAG_SECONDS, 'counter'), (GRAPH_ROUTES, 'counter'),
     (BOTS_IN_ROOM, 'gauge'), (BOTS_PLANNED, 'gauge'), (BOTS_OVERLAPPING, 'gauge'),
     (BOTS_TRAVEL, 'counter'),
     (TRAVEL_DENIED, 'counter'),
