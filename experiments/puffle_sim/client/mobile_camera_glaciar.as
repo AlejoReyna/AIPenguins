@@ -2,7 +2,7 @@
    // Lives in an engine-only class: shell.swf defines its own PuffleManager first, so a patch there never runs.
    function setupMobileCamera(shell, engine)
    {
-      var owner = {_shell:shell,_engine:engine};
+      var owner = {_shell:shell,_engine:engine,hud:this};
       if(engine.__glaciarCamera != undefined)
       {
          engine.__glaciarCamera.removeMovieClip();
@@ -11,6 +11,10 @@
       camera.onEnterFrame = function()
       {
          this.report();
+         // interface.swf loads after the engine and may be replaced: look it up every frame.
+         owner.hud._interface = _global.getCurrentInterface();
+         owner.hud.updateMobileDock();
+         owner.hud.updateMobileMap();
       };
       camera.report = function()
       {

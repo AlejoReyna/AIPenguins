@@ -1060,6 +1060,10 @@
   const juego = document.getElementById('game');
   const escenario = document.querySelector('main');
   let encuadreCompleto = false;
+  // El motor avisa (mobile_map.as) mientras el mapa del juego está abierto: ocupa todo el escenario,
+  // así que en vertical se encuadra entero para ver y tocar cualquier lugar, y al cerrarlo se vuelve al pingüino.
+  let mapaAbierto = false;
+  const verJuegoEntero = () => encuadreCompleto || mapaAbierto;
   // Pantalla del login que se ve ({view, overlay, rect}) mientras el login.swf parcheado la informa.
   let vistaLogin = null;
   const movimientoReducido = matchMedia('(prefers-reduced-motion: reduce)');
@@ -1071,13 +1075,13 @@
     }),
     // Solo #game cambia de estilo en cada paso (no todo el documento).
     render: pan => juego.style.setProperty('--pan', pan),
-    active: () => mqVertical.matches && !encuadreCompleto && vistaLogin === null && document.visibilityState !== 'hidden',
+    active: () => mqVertical.matches && !verJuegoEntero() && vistaLogin === null && document.visibilityState !== 'hidden',
     reducedMotion: () => movimientoReducido.matches,
   });
   // ExternalInterface.call("glaciarHudView") del motor: el dock (con el chat) sigue a la vista, no a la sala.
   window.glaciarHudView = () => camara.hudView();
   const pintarEncuadre = () => {
-    raizDoc.classList.toggle('fit-game', encuadreCompleto);
+    raizDoc.classList.toggle('fit-game', verJuegoEntero());
     zoomBoton.setAttribute('aria-pressed', String(encuadreCompleto));
     const etiqueta = encuadreCompleto ? (enIngles ? 'Fill the screen' : 'Llenar la pantalla')
                                      : (enIngles ? 'Show the whole game' : 'Ver el juego completo');
@@ -1089,6 +1093,11 @@
     encuadreCompleto = !encuadreCompleto;
     pintarEncuadre();
   });
+  const verMapa = abierto => {
+    if (abierto === mapaAbierto) return;
+    mapaAbierto = abierto;
+    pintarEncuadre();
+  };
   const actualizarCamara = () => camara.refresh(true);
   window.addEventListener('resize', actualizarCamara);
   window.visualViewport?.addEventListener('resize', actualizarCamara);
@@ -1286,6 +1295,10 @@
         if (typeof command === 'string' && command.toLowerCase() === 'glaciarlogin') {
           verLogin(GlaciarLoginFrame.parse(payload ?? '', idioma));
           loginHtml.estado(String(payload ?? ''));
+          return true;
+        }
+        if (typeof command === 'string' && command.toLowerCase() === 'glaciarmap') {
+          verMapa(payload === '1');
           return true;
         }
         if (typeof command === 'string' && command.toLowerCase() === 'glaciarcamera') {
