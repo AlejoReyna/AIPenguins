@@ -6,6 +6,7 @@ patches and the 2017 engine with the Glaciar camera and puffle chat renderer.
 """
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import sys
@@ -126,6 +127,17 @@ def dev_web_mounts(*, include_media: bool = True) -> list[str]:
     if clothing.is_dir():
         mounts.append(
             f'{clothing}:/srv/media/play/v2/content/global/clothing:ro')
+    party_name = os.environ.get('CP_SEASONAL_PARTY', '').strip()
+    if party_name:
+        party_media = ROOT / 'containers/web/parties' / party_name / 'media'
+        if party_media.is_dir():
+            for src in sorted(party_media.rglob('*')):
+                if not src.is_file():
+                    continue
+                rel = src.relative_to(party_media)
+                if rel.name in PATCHED or 'crumbs' in rel.parts:
+                    continue
+                mounts.append(f'{src}:/srv/media/{rel.as_posix()}:ro')
     for name in PATCHED:
         path = PATCH_DIR / name
         if path.is_file():

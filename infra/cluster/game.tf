@@ -307,7 +307,7 @@ resource "kubernetes_deployment_v1" "runtime" {
               PUFFLE_ALLOWED_PLAYERS = join(",", var.puffle_allowed_players)
               } : {}, each.key == "glaciar" && var.party_enabled ? merge(local.party_env, {
                 LAB_PARTY_PLAYERS = join(",", sort([for id in var.party_players : tostring(id)]))
-            }) : {})
+            }) : {}, each.key == "glaciar" ? local.seasonal_party_env : {})
             content {
               name  = env.key
               value = env.value

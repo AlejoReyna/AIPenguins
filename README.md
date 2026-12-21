@@ -46,6 +46,16 @@ Open http://127.0.0.1:8080. Deploying to a Pi with K3s is covered in
 
 [docs.aipenguins.xyz](https://docs.aipenguins.xyz)
 
+## Credits
+
+The seasonal Holiday Party overlay (`containers/web/parties/holiday2412/`) and the
+adapted packet handler (`production/lab/holiday_party.py`) come from
+[`parties/2412 holiday party/`](https://github.com/CPImagined/CPImagined-Archive/tree/HEAD/parties/2412%20holiday%20party)
+in the **Club Penguin Imagined Archive**, created and archived by **Jeff The Rock**
+(`jefftherock` on Discord) and the **Club Penguin Imagined** team. See
+[containers/web/parties/holiday2412/CREDITS.md](containers/web/parties/holiday2412/CREDITS.md)
+for details.
+
 ## License
 
 This project's own code is released under the [MIT license](LICENSE): anyone can use, copy,
