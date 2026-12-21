@@ -105,6 +105,7 @@ jobs:
       - name: Resolve and test ARM64 release
         env:
           CP_REGISTRY_PUSH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CP_SEASONAL_PARTY: holiday2412
         run: |
           set -euo pipefail
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
@@ -196,6 +197,8 @@ jobs:
       TF_VAR_x402_network: 'eip155:84532'
       TF_VAR_x402_penguin_wallets: '{"bruno":"0xe2DfCbdaf102F43a7909cfEbEDAa52Aea7CdcD26","lolaritmo":"0xe2DfCbdaf102F43a7909cfEbEDAa52Aea7CdcD26"}'
       CP_PANEL_SHOW_PLAYERS: 'true'
+      CP_SEASONAL_PARTY: holiday2412
+      TF_VAR_seasonal_party: holiday2412
     steps:
       - uses: actions/checkout@v4
         with:

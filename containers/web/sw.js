@@ -4,7 +4,8 @@
 // v3: the 2017 client boots from club_penguin.swf; drop media caches that still hold the legacy
 // load.swf/shell.swf, which left the stage blank once the edge cache expired.
 // v4: game_configs.bin now includes '/' in chat_restrict; drop cached unpatched bundles.
-const VERSION = 'glaciar-puffle-v4';
+// v5: seasonal holiday party media overlay (holiday2412); drop cached default rooms.
+const VERSION = 'glaciar-puffle-v5';
 // Actualiza el shell y su identidad sin descartar la caché pesada del juego.
 const ESTATICO = 'pre-aipenguins-ui-v5';
 const MEDIA = `media-${VERSION}`;

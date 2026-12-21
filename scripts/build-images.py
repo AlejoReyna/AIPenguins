@@ -13,6 +13,7 @@ without downloading the media. A stub image is for tests only and must never be
 published; `release.py` refuses to publish anything that was not built with full media.
 """
 import argparse
+import os
 import platform
 from pathlib import Path
 import re
@@ -70,6 +71,35 @@ def copy_media_tree(src, dest):
     shutil.copytree(src, dest, symlinks=True)
 
 
+PROTECTED_MEDIA_FILES = frozenset({'engine.swf', 'login.swf', 'shell.swf', 'create.swf'})
+
+
+def apply_seasonal_party_overlay(copy_root, party_name):
+    """Overlay containers/web/parties/<party>/media onto the copied vanilla tree.
+
+    Patched client SWFs (engine, login, shell, create) and custom crumbs are
+    never overwritten.
+    """
+    if not party_name:
+        return 0
+    party_media = root / 'containers' / 'web' / 'parties' / party_name / 'media'
+    if not party_media.is_dir():
+        raise SystemExit(f'Missing seasonal party media directory: {party_media}')
+    copied = 0
+    for src in sorted(party_media.rglob('*')):
+        if not src.is_file():
+            continue
+        rel = src.relative_to(party_media)
+        if rel.name in PROTECTED_MEDIA_FILES or 'crumbs' in rel.parts:
+            continue
+        dest = Path(copy_root) / 'media' / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, dest)
+        copied += 1
+    print(f'Applied seasonal party overlay {party_name}: {copied} files')
+    return copied
+
+
 def stub_media(directory):
     """Placeholder content with the layout the web Dockerfile expects."""
     for relative in ('media/play/v2/stub.txt', 'play/stub.txt'):
@@ -102,6 +132,7 @@ def main():
                     copy_root = Path(media_copy_dir) / 'vanilla'
                     if not copy_root.is_dir():
                         copy_media_tree(media_path, copy_root)
+                        apply_seasonal_party_overlay(copy_root, os.environ.get('CP_SEASONAL_PARTY', '').strip())
                         subprocess.run([sys.executable, str(root / 'scripts/patch_chat_restrict.py'), str(copy_root)],
                                        check=True, cwd=root)
                         engine = copy_root / 'media' / 'play' / 'v2' / 'client' / 'engine.swf'

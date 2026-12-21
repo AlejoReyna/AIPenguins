@@ -116,6 +116,45 @@ class CopyMediaTreeTests(unittest.TestCase):
         self.assertIn("shutil.copy2(Path(client_dir) / 'login.swf', engine.with_name('login.swf'))", source)
         self.assertIn("shutil.copy2(Path(client_dir) / 'shell.swf', engine.with_name('shell.swf'))", source)
 
+    def test_seasonal_party_overlay_skips_protected_files_and_crumbs(self):
+        with tempfile.TemporaryDirectory() as temp:
+            temp_path = Path(temp)
+            party_media = temp_path / 'containers/web/parties/holiday2412/media'
+            rooms = party_media / 'play/v2/content/global/rooms'
+            rooms.mkdir(parents=True)
+            (rooms / 'town.swf').write_bytes(b'holiday-town')
+            client = party_media / 'play/v2/client'
+            client.mkdir(parents=True)
+            (client / 'engine.swf').write_bytes(b'should-skip')
+            (client / 'login.swf').write_bytes(b'should-skip')
+            (client / 'map_triggers.json').write_bytes(b'{"triggers": []}')
+            crumbs = party_media / 'play/v2/content/global/crumbs'
+            crumbs.mkdir(parents=True)
+            (crumbs / 'global_crumbs.swf').write_bytes(b'should-skip')
+
+            copy_root = temp_path / 'copy'
+            (copy_root / 'media/play/v2/client').mkdir(parents=True)
+            (copy_root / 'media/play/v2/client/engine.swf').write_bytes(b'patched-engine')
+
+            with mock.patch.object(build_images, 'root', temp_path):
+                copied = build_images.apply_seasonal_party_overlay(copy_root, 'holiday2412')
+
+            self.assertEqual(copied, 2)
+            self.assertEqual(
+                (copy_root / 'media/play/v2/content/global/rooms/town.swf').read_bytes(),
+                b'holiday-town',
+            )
+            self.assertEqual(
+                (copy_root / 'media/play/v2/client/map_triggers.json').read_bytes(),
+                b'{"triggers": []}',
+            )
+            self.assertEqual(
+                (copy_root / 'media/play/v2/client/engine.swf').read_bytes(),
+                b'patched-engine',
+            )
+            self.assertFalse((copy_root / 'media/play/v2/client/login.swf').exists())
+            self.assertFalse((copy_root / 'media/play/v2/content/global/crumbs/global_crumbs.swf').exists())
+
 
 if __name__ == '__main__':
     unittest.main()

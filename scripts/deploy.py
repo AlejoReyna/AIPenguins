@@ -177,6 +177,7 @@ def cmd_plan(args):
         # Disco /party (infra/cluster/party.tf). ci.yml must carry the same TF_VARs once it is on.
         'party_enabled': cfg['CP_PARTY_ENABLED'] == 'true',
         'party_players': [int(x) for x in cfg['CP_PARTY_PLAYERS'].split(',') if x],
+        'seasonal_party': cfg['CP_SEASONAL_PARTY'],
         'proxy_extra_hosts': [x for x in cfg['CP_PROXY_EXTRA_HOSTS'].split(',') if x],
         'public_hostname': cfg['CP_PUBLIC_HOSTNAME'], 'kubeconfig_path': cfg['CP_KUBECONFIG'], 'lan_cidr': cfg['CP_LAN_CIDR'],
         'registry_prefix': cfg['CP_REGISTRY'],

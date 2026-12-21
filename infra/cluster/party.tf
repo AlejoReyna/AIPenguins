@@ -26,11 +26,24 @@ variable "party_players" {
   }
 }
 
+variable "seasonal_party" {
+  type        = string
+  default     = ""
+  description = "Seasonal party overlay enabled on the world server (e.g. holiday2412). Empty disables it."
+  validation {
+    condition     = contains(["", "holiday2412", "holiday2016"], var.seasonal_party)
+    error_message = "seasonal_party must be empty, holiday2412, or holiday2016."
+  }
+}
+
 locals {
   party_mount_path = "/var/lib/lab-party"
   party_env = var.party_enabled ? {
     LAB_PARTY_ENABLED  = "true"
     LAB_PARTY_BUS_PATH = "${local.party_mount_path}/scene.json"
+  } : {}
+  seasonal_party_env = var.seasonal_party != "" ? {
+    LAB_SEASONAL_PARTY = var.seasonal_party
   } : {}
 }
 
