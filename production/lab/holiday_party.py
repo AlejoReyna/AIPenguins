@@ -162,10 +162,25 @@ def _register_handlers(party_name: str) -> None:
 
 
 def install() -> bool:
-    """Register seasonal holiday party handlers when LAB_SEASONAL_PARTY is set."""
+    """Register seasonal holiday party handlers inside Houdini.__init__.
+
+    Deferring handler imports until after Houdini initializes avoids circular
+    imports between ``houdini.handlers.play.navigation`` and ``games``.
+    """
     party_name = active_party()
     if party_name is None:
         return False
-    _register_handlers(party_name)
-    logger.info('Seasonal holiday party enabled: %s (cookie %s)', party_name, COOKIE_HANDLER_ID)
+    from houdini.houdini import Houdini
+
+    original_init = Houdini.__init__
+    registered = {'done': False}
+
+    def initialize(self, config):
+        original_init(self, config)
+        if config.type == 'world' and not registered['done']:
+            registered['done'] = True
+            _register_handlers(party_name)
+            logger.info('Seasonal holiday party enabled: %s (cookie %s)', party_name, COOKIE_HANDLER_ID)
+
+    Houdini.__init__ = initialize
     return True
