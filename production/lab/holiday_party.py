@@ -1,13 +1,16 @@
 """Seasonal Holiday Party (2016/2412 base) handlers for the Houdini world server.
 
-Enabled when ``LAB_SEASONAL_PARTY`` is set (e.g. ``holiday2412``). Sends the
-``activefeatures`` cookie handler ID ``20161102`` on join and handles the
-party's XT packets (party cookie, transformations, Coins For Change donations).
+Enabled when ``LAB_SEASONAL_PARTY`` is set (e.g. ``holiday2412``). Hooks
+``Houdini.start`` and loads the party's XT listeners via
+``self.xt_listeners.load(...)`` **after** Houdini finishes its own
+``xt_listeners.setup(...)``, avoiding circular imports between
+``houdini.handlers.play.navigation`` and ``houdini.handlers.games``.
 """
 from __future__ import annotations
 
 import logging
 import os
+import types
 
 logger = logging.getLogger('lab.holiday_party')
 
@@ -42,7 +45,7 @@ def _cache_key(party_name: str) -> str:
     return f'{PARTY_CACHE_PREFIX}{party_name}'
 
 
-def _register_handlers(party_name: str) -> None:
+def _build_handlers_module(party_name: str) -> types.ModuleType:
     import ujson
 
     from houdini import handlers
@@ -50,10 +53,11 @@ def _register_handlers(party_name: str) -> None:
     from houdini.data.igloo import Flooring, Furniture, Igloo, Location
     from houdini.data.item import Item
     from houdini.data.penguin import CfcDonation
-    from houdini.handlers import XTPacket
+    from houdini.handlers import Priority, XTPacket
     from houdini.handlers.play.navigation import handle_join_server
 
     cache_key = _cache_key(party_name)
+    mod = types.ModuleType('production.lab._holiday_party_handlers')
 
     async def _load_cookie(p):
         raw = await p.server.redis.hget(cache_key, p.id)
@@ -78,24 +82,24 @@ def _register_handlers(party_name: str) -> None:
         p.avatar = transform_id
         await p.room.send_xt('spts', p.id, transform_id)
 
-    @handlers.handler(XTPacket('party', 'partycookie'))
+    @handlers.handler(XTPacket('party', 'partycookie'), priority=Priority.Override)
     async def handle_party_cookie(p):
         _, encoded = await _load_cookie(p)
         await p.send_xt('partycookie', encoded)
 
-    @handlers.handler(XTPacket('party', 'msgviewed'))
+    @handlers.handler(XTPacket('party', 'msgviewed'), priority=Priority.Override)
     async def handle_party_message_viewed(p, message_index: int):
         await _save_flag(p, 'msgViewedArray', message_index)
 
-    @handlers.handler(XTPacket('party', 'qcmsgviewed'))
+    @handlers.handler(XTPacket('party', 'qcmsgviewed'), priority=Priority.Override)
     async def handle_party_communicator_message_viewed(p, message_index: int):
         await _save_flag(p, 'communicatorMsgArray', message_index)
 
-    @handlers.handler(XTPacket('party', 'qtaskcomplete'))
+    @handlers.handler(XTPacket('party', 'qtaskcomplete'), priority=Priority.Override)
     async def handle_party_task_complete(p, task_index: int):
         await _save_flag(p, 'questTaskStatus', task_index)
 
-    @handlers.handler(XTPacket('party', 'qtupdate'))
+    @handlers.handler(XTPacket('party', 'qtupdate'), priority=Priority.Override)
     @handlers.cooldown(5)
     async def handle_party_coins_award(p, coins: int):
         await p.update(coins=p.coins + 5).apply()
@@ -160,27 +164,31 @@ def _register_handlers(party_name: str) -> None:
             '"partyEndDate":"2027-01-06 00:00:00"}',
         )
 
+    for name, value in list(locals().items()):
+        if name.startswith('handle_'):
+            setattr(mod, name, value)
+    return mod
+
 
 def install() -> bool:
-    """Register seasonal holiday party handlers inside Houdini.__init__.
-
-    Deferring handler imports until after Houdini initializes avoids circular
-    imports between ``houdini.handlers.play.navigation`` and ``games``.
-    """
+    """Register seasonal holiday party handlers after Houdini loads built-in handlers."""
     party_name = active_party()
     if party_name is None:
         return False
-    from houdini.houdini import Houdini
+    from houdini.handlers import XTListenerManager
 
-    original_init = Houdini.__init__
-    registered = {'done': False}
+    original_setup = XTListenerManager.setup
 
-    def initialize(self, config):
-        original_init(self, config)
-        if config.type == 'world' and not registered['done']:
-            registered['done'] = True
-            _register_handlers(party_name)
-            logger.info('Seasonal holiday party enabled: %s (cookie %s)', party_name, COOKIE_HANDLER_ID)
+    async def setup_with_holiday_party(self, module, strict_load=None, exclude_load=None):
+        await original_setup(self, module, strict_load=strict_load, exclude_load=exclude_load)
+        if getattr(self.server.config, 'type', None) != 'world':
+            return
+        if getattr(self, '_lab_holiday_party_loaded', False):
+            return
+        self._lab_holiday_party_loaded = True
+        party_module = _build_handlers_module(party_name)
+        await self.load(party_module)
+        logger.info('Seasonal holiday party enabled: %s (cookie %s)', party_name, COOKIE_HANDLER_ID)
 
-    Houdini.__init__ = initialize
+    XTListenerManager.setup = setup_with_holiday_party
     return True
