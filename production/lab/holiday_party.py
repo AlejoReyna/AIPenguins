@@ -5,12 +5,14 @@ Enabled when ``LAB_SEASONAL_PARTY`` is set (e.g. ``holiday2412``). Hooks
 ``self.xt_listeners.load(...)`` **after** Houdini finishes its own
 ``xt_listeners.setup(...)``, avoiding circular imports between
 ``houdini.handlers.play.navigation`` and ``houdini.handlers.games``.
-"""
-from __future__ import annotations
 
+Do not add ``from __future__ import annotations`` here: Houdini reads handler
+annotations at runtime to convert packet arguments, and needs types, not strings.
+"""
 import logging
 import os
 import types
+from typing import Optional
 
 logger = logging.getLogger('lab.holiday_party')
 
@@ -34,7 +36,7 @@ CFC_STAMPS = (
 )
 
 
-def active_party() -> str | None:
+def active_party() -> Optional[str]:
     name = os.environ.get('LAB_SEASONAL_PARTY', '').strip().lower()
     if name in SUPPORTED_PARTIES:
         return name
@@ -156,8 +158,8 @@ def _build_handlers_module(party_name: str) -> types.ModuleType:
     async def handle_get_partysettings(p):
         await p.send_xt('activefeatures', COOKIE_HANDLER_ID)
         _, encoded = await _load_cookie(p)
-        await p.send_packet('partycookie', encoded)
-        await p.send_partypacket(
+        await p.send_xt('partycookie', encoded)
+        await p.send_xt(
             'partyservice',
             '{"partySettings":{"unlockDayIndex":30,"numOfDaysInParty":30},'
             '"partyStartDate":"2026-12-01 00:00:00",'
