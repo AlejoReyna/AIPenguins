@@ -1,3 +1,4 @@
+import asyncio
 import os
 import sys
 import types
@@ -22,25 +23,46 @@ class HolidayPartyTests(unittest.TestCase):
             self.assertIsNone(holiday_party.active_party())
             self.assertFalse(holiday_party.install())
 
-    def test_active_party_accepts_holiday2412_and_defers_registration(self):
-        class FakeHoudini:
-            def __init__(self, config):
-                self.config = config
+    def test_install_hooks_xt_listener_setup_and_loads_once_for_world(self):
+        loaded = []
+        built = []
 
-        fake_houdini_mod = types.SimpleNamespace(Houdini=FakeHoudini)
-        fake_pkg = types.SimpleNamespace(houdini=fake_houdini_mod)
+        class FakeXTListenerManager:
+            def __init__(self, server_type):
+                self.server = types.SimpleNamespace(config=types.SimpleNamespace(type=server_type))
+
+            async def setup(self, module, strict_load=None, exclude_load=None):
+                loaded.append(('setup', self.server.config.type, module))
+
+            async def load(self, module):
+                loaded.append(('load', self.server.config.type, module))
+
+        fake_handlers_mod = types.SimpleNamespace(XTListenerManager=FakeXTListenerManager)
+        fake_pkg = types.SimpleNamespace(handlers=fake_handlers_mod)
+
+        def fake_build(name):
+            built.append(name)
+            return types.SimpleNamespace(__name__=f'fake_{name}')
+
         with mock.patch.dict(os.environ, {'LAB_SEASONAL_PARTY': 'holiday2412'}, clear=True), \
-                mock.patch.dict(sys.modules, {'houdini': fake_pkg, 'houdini.houdini': fake_houdini_mod}), \
-                mock.patch.object(holiday_party, '_register_handlers') as reg:
-            self.assertEqual(holiday_party.active_party(), 'holiday2412')
+                mock.patch.dict(sys.modules, {'houdini': fake_pkg, 'houdini.handlers': fake_handlers_mod}), \
+                mock.patch.object(holiday_party, '_build_handlers_module', side_effect=fake_build):
             self.assertTrue(holiday_party.install())
-            reg.assert_not_called()
-            FakeHoudini(types.SimpleNamespace(type='login'))
-            reg.assert_not_called()
-            FakeHoudini(types.SimpleNamespace(type='world'))
-            reg.assert_called_once_with('holiday2412')
-            FakeHoudini(types.SimpleNamespace(type='world'))
-            reg.assert_called_once_with('holiday2412')
+            self.assertEqual(built, [])
+
+            login_mgr = FakeXTListenerManager('login')
+            asyncio.run(login_mgr.setup('houdini.handlers'))
+            self.assertEqual(built, [])
+
+            world_mgr = FakeXTListenerManager('world')
+            asyncio.run(world_mgr.setup('houdini.handlers'))
+            self.assertEqual(built, ['holiday2412'])
+            self.assertEqual(loaded[-2][0], 'setup')
+            self.assertEqual(loaded[-1][0], 'load')
+
+            # Calling setup again on the same manager does not double-load.
+            asyncio.run(world_mgr.setup('houdini.handlers'))
+            self.assertEqual(built, ['holiday2412'])
 
     def test_cookie_handler_id_matches_holiday_2016_base(self):
         self.assertEqual(holiday_party.COOKIE_HANDLER_ID, 20161102)
