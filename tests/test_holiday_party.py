@@ -1,8 +1,13 @@
 import os
+import sys
 import unittest
+from pathlib import Path
 from unittest import mock
 
-from production.lab import holiday_party
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from production.lab import holiday_party  # noqa: E402
 
 
 class HolidayPartyTests(unittest.TestCase):
