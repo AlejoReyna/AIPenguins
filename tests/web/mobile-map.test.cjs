@@ -1,6 +1,6 @@
-// Portrait: while the game's own map is open the page frames the whole stage, so every place can be
+// Portrait: while the game's own map is open, or the new-player tour runs, the page frames the whole stage, so every place can be
 // seen and tapped, and then goes back to following the penguin (issue #92). The engine side is
-// experiments/puffle_sim/client/mobile_map.as.
+// experiments/puffle_sim/client/mobile_map.as and mobile_camera_glaciar.as.
 const assert = require('node:assert/strict');
 const {readFileSync} = require('node:fs');
 const {resolve} = require('node:path');
@@ -30,7 +30,7 @@ function fixture() {
   vm.runInNewContext([
     between('let encuadreCompleto = false;', '// Pantalla del login que se ve'),
     between('const pintarEncuadre = ', 'const actualizarCamara = '),
-    'this.verMapa = verMapa; this.verJuegoEntero = verJuegoEntero;',
+    'this.verMapa = verMapa; this.verTour = verTour; this.verJuegoEntero = verJuegoEntero;',
   ].join('\n'), context);
   return {...context, classes, attributes, refreshes, zoom: () => zoomClick()};
 }
@@ -55,6 +55,20 @@ test('repeated reports do nothing, and the map never changes the whole-game choi
   f.verMapa(false);
   assert.ok(f.classes.has('fit-game'), 'the player had asked for the whole game');
   assert.equal(f.attributes['aria-pressed'], 'true');
+});
+
+test('the new-player tour stays whole when its map step closes, until the tour ends', () => {
+  const f = fixture();
+  f.verTour(true);
+  assert.ok(f.classes.has('fit-game'));
+  f.verMapa(true);
+  f.verMapa(false);
+  assert.ok(f.classes.has('fit-game'), 'closing the map does not crop a running tour');
+  f.verTour(false);
+  assert.ok(!f.classes.has('fit-game'));
+  assert.equal(f.attributes['aria-pressed'], 'false', 'never changes the whole-game choice');
+  const handler = between("command.toLowerCase() === 'glaciartour'", '}');
+  assert.match(handler, /verTour\(payload === '1'\);\s+return true;/);
 });
 
 test('the camera rests while the map is open, and the page listens to the engine', () => {

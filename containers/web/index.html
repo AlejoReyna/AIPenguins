@@ -1063,7 +1063,10 @@
   // El motor avisa (mobile_map.as) mientras el mapa del juego está abierto: ocupa todo el escenario,
   // así que en vertical se encuadra entero para ver y tocar cualquier lugar, y al cerrarlo se vuelve al pingüino.
   let mapaAbierto = false;
-  const verJuegoEntero = () => encuadreCompleto || mapaAbierto;
+  // Lo mismo mientras habla el guía del tour de jugador nuevo (mobile_camera_glaciar.as): sus globos y
+  // botones ocupan todo el escenario y no deja caminar, así que recortado no se podía seguir.
+  let tourActivo = false;
+  const verJuegoEntero = () => encuadreCompleto || mapaAbierto || tourActivo;
   // Pantalla del login que se ve ({view, overlay, rect}) mientras el login.swf parcheado la informa.
   let vistaLogin = null;
   const movimientoReducido = matchMedia('(prefers-reduced-motion: reduce)');
@@ -1096,6 +1099,11 @@
   const verMapa = abierto => {
     if (abierto === mapaAbierto) return;
     mapaAbierto = abierto;
+    pintarEncuadre();
+  };
+  const verTour = activo => {
+    if (activo === tourActivo) return;
+    tourActivo = activo;
     pintarEncuadre();
   };
   const actualizarCamara = () => camara.refresh(true);
@@ -1299,6 +1307,10 @@
         }
         if (typeof command === 'string' && command.toLowerCase() === 'glaciarmap') {
           verMapa(payload === '1');
+          return true;
+        }
+        if (typeof command === 'string' && command.toLowerCase() === 'glaciartour') {
+          verTour(payload === '1');
           return true;
         }
         if (typeof command === 'string' && command.toLowerCase() === 'glaciarcamera') {
