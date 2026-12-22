@@ -11,10 +11,40 @@
       camera.onEnterFrame = function()
       {
          this.report();
+         this.reportTour();
          // interface.swf loads after the engine and may be replaced: look it up every frame.
          owner.hud._interface = _global.getCurrentInterface();
          owner.hud.updateMobileDock();
          owner.hud.updateMobileMap();
+      };
+      // The new-player tour (intro_to_cp.swf, AS3) talks in full-stage dialogues that block walking, so a
+      // cropped view hides the buttons they ask for. AS2 only sees each one pause and resume the room
+      // updates, through these two shell functions. Windows that replace the room pause them too, but
+      // mark the room view as paused: those keep their framing.
+      if(shell.__glaciarQuiet == undefined)
+      {
+         shell.__glaciarQuiet = false;
+         var quiet = shell.quietAirtower;
+         var enable = shell.enableAirtower;
+         shell.quietAirtower = function()
+         {
+            shell.__glaciarQuiet = true;
+            quiet.apply(shell,arguments);
+         };
+         shell.enableAirtower = function()
+         {
+            shell.__glaciarQuiet = false;
+            enable.apply(shell,arguments);
+         };
+      }
+      camera.reportTour = function()
+      {
+         var talking = owner._shell.__glaciarQuiet == true && owner._shell.currentRoomService._roovViewIsPaused != true;
+         if(talking != this.tourTalking)
+         {
+            this.tourTalking = talking;
+            fscommand("glaciarTour",talking ? "1" : "0");
+         }
       };
       camera.report = function()
       {

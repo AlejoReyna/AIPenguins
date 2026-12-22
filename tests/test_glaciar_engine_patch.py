@@ -72,6 +72,18 @@ class GlaciarEnginePatchTest(unittest.TestCase):
     def test_map_state_is_reported_to_the_page(self):
         self.assertIn('fscommand("glaciarMap",open ? "1" : "0")', self.camera())
 
+    def test_new_player_tour_is_reported_to_the_page(self):
+        camera = self.camera()
+        self.assertIn('fscommand("glaciarTour",talking ? "1" : "0")', camera)
+        frame = camera[camera.index('camera.onEnterFrame'):camera.index('camera.reportTour = ')]
+        self.assertIn('this.reportTour();', frame)
+        # The tour only shows in AS2 as these two calls: still run the shell's own code, wrapped once.
+        self.assertIn('if(shell.__glaciarQuiet == undefined)', camera)
+        for original in ('quiet', 'enable'):
+            self.assertIn(f'var {original} = shell.{original}Airtower;', camera)
+            self.assertIn(f'{original}.apply(shell,arguments);', camera)
+        self.assertIn('_roovViewIsPaused != true', camera)
+
     def test_puffle_manager_keeps_only_the_puffle_chat(self):
         source = patch.patch_source(PUFFLE_MANAGER, patch.PUFFLE_CONSTRUCTOR_TAIL, patch.PUFFLE_CONSTRUCTOR_PATCH,
                                     patch.PUFFLE_INSERTION, 'function handlePuffleChat(fields)\n{\n}\n', 'puffle')
