@@ -16,8 +16,9 @@ LangChain core and psycopg (see [Reply graph and knowledge retrieval](bots-rag.m
    so keeping every penguin online around the clock is free while the island is empty.
 3. **One voice per room.** A human message gets at most one bot reply; penguins never compete.
 4. **The model proposes, the code decides.** Replies are JSON (`{"say": ..., "do": ...}`). `do`
-   may only be `null`, `dance`, `wave` or `sit`; anything else is ignored. The model has no
-   tools, and travel is decided by local rules, never by model output.
+   may only be `null`, `dance`, `wave` or `sit`; anything else is ignored. With
+   `BOTS_TOOLS_ENABLED` (off by default, Claude only) it may make one round of two read-only lookups;
+   no tool acts, and travel is decided by local rules, never by model output.
 5. **Honesty.** Asked seriously whether it is a bot, a penguin admits being an AI, in character.
 
 ## Architecture
