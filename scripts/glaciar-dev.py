@@ -401,8 +401,14 @@ def cmd_bots(args):
         'BOTS_WORLD_HOST': 'glaciar',
         **party_env,
     }
-    if args.provider == 'api' and not os.environ.get('MOONSHOT_API_KEY'):
-        raise SystemExit('Modo api: exporta MOONSHOT_API_KEY en el entorno antes de levantar bots.')
+    if args.provider == 'api':
+        paid = os.environ.get('BOTS_PROVIDER') or 'moonshot'
+        key = {'anthropic': 'ANTHROPIC_API_KEY', 'moonshot': 'MOONSHOT_API_KEY'}.get(paid)
+        if key is None:
+            raise SystemExit('BOTS_PROVIDER debe ser anthropic o moonshot.')
+        if not os.environ.get(key):
+            raise SystemExit(f'Modo api: exporta {key} en el entorno antes de levantar bots.')
+        extra_env['BOTS_PROVIDER'] = paid
     if docker(['volume', 'inspect', music_vol], check=False).returncode == 0:
         mounts.append(f'{music_vol}:/etc/bots-music:ro')
         extra_env['BOTS_MUSIC_URL'] = 'http://puffle:9104'

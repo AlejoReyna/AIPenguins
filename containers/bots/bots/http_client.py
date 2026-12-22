@@ -6,7 +6,8 @@ from urllib.parse import urlsplit
 MAX_BODY = 256 * 1024
 
 
-async def post_json(url, authorization, body, plain_hosts=()):
+async def post_json(url, authorization, body, plain_hosts=(), headers=None):
+    """POST JSON. ``authorization`` may be None when ``headers`` carry the credential."""
     parts = urlsplit(url)
     if parts.scheme not in ('http', 'https') or not parts.hostname or parts.username or parts.password:
         raise ValueError('invalid provider endpoint')
@@ -14,7 +15,10 @@ async def post_json(url, authorization, body, plain_hosts=()):
     # (the puffle host on the cluster/Docker network); providers always need HTTPS.
     if parts.scheme == 'http' and parts.hostname not in ('127.0.0.1', 'localhost', '::1', *plain_hosts):
         raise ValueError('provider requires HTTPS; HTTP is only allowed for loopback tests')
-    if any(c in authorization for c in '\r\n'):
+    credentials = dict(headers or {})
+    if authorization is not None:
+        credentials['Authorization'] = authorization
+    if any(c in part for item in credentials.items() for part in item for c in '\r\n'):
         raise ValueError('invalid authorization value')
     encrypted = parts.scheme == 'https'
     port = parts.port or (443 if encrypted else 80)
@@ -23,11 +27,12 @@ async def post_json(url, authorization, body, plain_hosts=()):
     try:
         path = (parts.path or '/') + ('?' + parts.query if parts.query else '')
         host = parts.hostname if parts.port is None else f'{parts.hostname}:{port}'
-        headers = (f'POST {path} HTTP/1.1\r\nHost: {host}\r\n'
-                   'Content-Type: application/json\r\nAccept: application/json\r\n'
-                   f'Authorization: {authorization}\r\nContent-Length: {len(body)}\r\n'
-                   'Connection: close\r\nUser-Agent: clubpenguin-lab-bots/1\r\n\r\n')
-        writer.write(headers.encode('ascii') + body)
+        extra = ''.join(f'{name}: {value}\r\n' for name, value in credentials.items())
+        head_out = (f'POST {path} HTTP/1.1\r\nHost: {host}\r\n'
+                    'Content-Type: application/json\r\nAccept: application/json\r\n'
+                    f'{extra}Content-Length: {len(body)}\r\n'
+                    'Connection: close\r\nUser-Agent: clubpenguin-lab-bots/1\r\n\r\n')
+        writer.write(head_out.encode('ascii') + body)
         await writer.drain()
         head = await reader.readuntil(b'\r\n\r\n')
         lines = head.decode('latin-1').split('\r\n')

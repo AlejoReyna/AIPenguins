@@ -7,7 +7,7 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
 from bots import reply_graph, spend
 from bots.brain import KNOWLEDGE_PREFIX
-from bots.chat_model import KimiChatModel, to_provider_messages
+from bots.chat_model import ProviderChatModel, to_provider_messages
 from bots.metrics import Registry
 from bots.provider import MoonshotClient, ProviderError, SimulatedProvider
 from bots.retrieval import KnowledgeRetriever
@@ -19,7 +19,7 @@ from test_rag import BowEmbeddings, build_index
 class ChatModelTests(unittest.IsolatedAsyncioTestCase):
     async def test_provider_messages_round_trip_and_usage(self):
         provider = SimulatedProvider(replies=['{"say":"Hola","do":null}'])
-        model = KimiChatModel(provider=provider)
+        model = ProviderChatModel(provider=provider)
         result = await model.ainvoke([SystemMessage('reglas'), HumanMessage('hola'), AIMessage('previo'),
                                       HumanMessage('otra')], priority=spend.P1)
         self.assertEqual(result.content, '{"say":"Hola","do":null}')
@@ -30,7 +30,7 @@ class ChatModelTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result.response_metadata['priority'], spend.P1)
 
     async def test_provider_errors_propagate_unchanged_and_tools_are_refused(self):
-        model = KimiChatModel(provider=SimulatedProvider(fail_kinds=['budget']))
+        model = ProviderChatModel(provider=SimulatedProvider(fail_kinds=['budget']))
         with self.assertRaises(ProviderError) as caught:
             await model.ainvoke([HumanMessage('hola')])
         self.assertEqual(caught.exception.kind, 'budget')
@@ -60,7 +60,7 @@ class ChatModelTests(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(server.close)
         port = server.sockets[0].getsockname()[1]
         client = MoonshotClient(f'http://127.0.0.1:{port}/v1', 'synthetic-key', retries=1, retry_wait=0.01)
-        result = await KimiChatModel(provider=client).ainvoke([HumanMessage('hola')])
+        result = await ProviderChatModel(provider=client).ainvoke([HumanMessage('hola')])
         self.assertEqual(result.content, 'ok')
         self.assertEqual(len(seen), 2)
         self.assertNotIn('tools', seen[-1])
@@ -87,10 +87,10 @@ class ReplyGraphTests(unittest.IsolatedAsyncioTestCase):
     async def test_topology(self):
         graph = reply_graph.REPLY_GRAPH.get_graph()
         self.assertEqual(set(graph.nodes) - {'__start__', '__end__'},
-                         {'classify', 'ai_answer', 'local', 'retrieve', 'generate', 'validate', 'fallback'})
+                         {'classify', 'ai_answer', 'local', 'retrieve', 'generate', 'tools', 'validate', 'fallback'})
         edges = {(e.source, e.target) for e in graph.edges}
         for edge in (('__start__', 'classify'), ('classify', 'retrieve'), ('retrieve', 'generate'),
-                     ('generate', 'validate'), ('generate', 'fallback'), ('validate', '__end__')):
+                     ('generate', 'validate'), ('generate', 'fallback'), ('generate', 'tools'), ('tools', 'generate'), ('validate', '__end__')):
             self.assertIn(edge, edges)
 
     async def test_game_question_retrieves_and_sends_knowledge_as_data(self):

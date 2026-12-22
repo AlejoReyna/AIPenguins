@@ -16,8 +16,9 @@ LangChain core and psycopg (see [Reply graph and knowledge retrieval](bots-rag.m
    so keeping every penguin online around the clock is free while the island is empty.
 3. **One voice per room.** A human message gets at most one bot reply; penguins never compete.
 4. **The model proposes, the code decides.** Replies are JSON (`{"say": ..., "do": ...}`). `do`
-   may only be `null`, `dance`, `wave` or `sit`; anything else is ignored. The model has no
-   tools, and travel is decided by local rules, never by model output.
+   may only be `null`, `dance`, `wave` or `sit`; anything else is ignored. With
+   `BOTS_TOOLS_ENABLED` (off by default, Claude only) it may make one round of two read-only lookups;
+   no tool acts, and travel is decided by local rules, never by model output.
 5. **Honesty.** Asked seriously whether it is a bot, a penguin admits being an AI, in character.
 
 ## Architecture
@@ -31,7 +32,7 @@ flowchart LR
     L["Life: schedules and activities"] -->|"move, travel, act"| S
     D -->|"who replies"| B["Brain: layered prompt, JSON reply"]
     B --> G["Spend ledger"]
-    G -->|HTTPS| K[("Moonshot Kimi K2.6")]
+    G -->|HTTPS| K[("Claude Haiku 5.5 or Kimi K2.6")]
     B --> F["Sanitize + safety filter"] -->|chat| S
     F --> DL["Dialog log"]
   end
@@ -54,7 +55,7 @@ flowchart LR
 | `brain.py` | Stable prompt layers, data-only human turns, closed pose outputs |
 | `reply_graph.py`, `chat_model.py` | One human-addressed reply as a LangGraph `StateGraph`; the provider behind LangChain's `BaseChatModel` ([design](bots-rag.md)) |
 | `knowledge.py`, `retrieval.py`, `embeddings.py`, `vectorstore.py`, `rag.py` | Opt-in RAG: markdown corpus, local router, sidecar embeddings, in-memory or pgvector store |
-| `provider.py`, `http_client.py` | Moonshot client with bounded retries and cancellable sockets, plus a simulated provider |
+| `provider.py`, `http_client.py` | Claude and Moonshot clients over one shared base (bounded retries, spend ledger, cancellable sockets), plus a simulated provider |
 | `spend.py` | USD spend ledger (see [Spend control](#spend-control)) |
 | `text.py`, `safety.py` | Input sanitation, mention matching, output filtering |
 | `life.py`, `travel.py`, `events.py` | Seeded activities, room-to-room travel with occupancy leases, calendar events |
@@ -135,6 +136,20 @@ measured. An unmeasured room carries no rectangles: a bot assigned there holds o
 the designer's own `start_x/start_y` from the SWF. The work posts used by the original three
 staff penguins live in `scripts/bot_accounts.py` (`MEASURED_WORK_AREAS`).
 
+## Provider
+
+`BOTS_PROVIDER` picks the paid provider: `moonshot` (default, Kimi K2.6) or `anthropic` (Claude
+Haiku 5.5). It exists because Moonshot plans to retire the K2 series at the end of December 2026.
+
+- Each provider has its own endpoint, model, key variable and prices. When the variable differs
+  from the provider in the credentials document, the document's endpoint, model, key and prices are
+  ignored, so one company's key is never sent to the other.
+- Haiku thinks by default and that counts toward the reply limit, so thinking is disabled.
+- To switch: create the Secret with `scripts/set-provider-key.py --provider anthropic`, set
+  `bots_provider = "anthropic"` in Terraform and apply the operator plan. CD only accepts
+  images-only plans, so change `ci.yml` to the same values once they are applied. Setting it back to
+  `moonshot` undoes the switch while K2.6 is still served.
+
 ## Spend control
 
 `spend.py` replaces a simple request counter with a ledger kept in micro-USD on the `bots-budget`
@@ -143,7 +158,8 @@ volume:
 - Every attempt, retries included, reserves an estimated cost **before** it is sent; the
   provider's reported `usage` then replaces the estimate. A failed request keeps its estimate,
   because the provider may have processed it.
-- Daily and monthly caps (defaults: US$1 and US$30) plus a per-minute attempt window.
+- Daily, weekly and monthly caps (defaults: US$1, US$1 and US$30) plus a per-minute attempt
+  window. With the defaults the weekly cap binds first.
 - Priorities degrade gracefully: bot-to-bot chatter (P2) stops at 80 % of the daily cap, model
   greetings (P1) at 95 %, and direct replies to a human (P0) only when the cap would be exceeded.
   Refused callers fall back to the card's local lines.
@@ -161,7 +177,7 @@ to the provider account: other applications sharing the same API key still bill.
   filter. A rejected line is replaced by a fallback; lines are capped at 54 characters.
 - Penguins never ask for age, location, social accounts or passwords, and do not repeat personal
   data a player shares.
-- Chat addressed to the penguins goes to Moonshot only in `api` mode; the image defaults to
+- Chat addressed to the penguins goes to the selected provider (Anthropic or Moonshot) only in `api` mode; the image defaults to
   `simulated`. Short-term memory (eight turns, ten minutes) lives in RAM. Optional relationship
   notes are unchanged: stored per bot and numeric player id, capped at 120 characters, and
   expire after 30 days. Lines and decisions are recorded by the optional dialog log below,

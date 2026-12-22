@@ -4,12 +4,16 @@
                        +-> local ---------------------------------------> END
                        +-> retrieve -> generate -+-> validate ----------> END
                        +-------------> generate -+-> fallback ----------> END
+                                         ^       |
+                                         +-tools-+   (at most once, Claude only)
 
 * ``classify`` is local: the honesty answer («¿eres un bot?») and model-off turns
   never reach the provider; a game question goes to ``retrieve``, small talk does not.
 * ``retrieve`` adds at most ``top_k`` knowledge chunks and never fails the turn.
-* ``generate`` calls the provider through ``KimiChatModel``; a ``ProviderError``
+* ``generate`` calls the provider through ``ProviderChatModel``; a ``ProviderError``
   (spend refusal, timeout, 4xx/5xx after retries) routes to ``fallback``.
+* ``tools`` runs the read-only lookups the model asked for (``tools.py``) and goes back
+  to ``generate``, which must then answer: one round, two completions at most.
 * ``validate`` parses the closed ``{"say","do"}`` JSON and applies the same
   sanitize -> output filter -> length cap as every other line.
 
@@ -26,11 +30,12 @@ The compiled graph is shared by every bot; the bot's ``Brain`` travels in
 import re
 from typing import Any, Optional, TypedDict
 
-from langchain_core.messages import convert_to_messages
+from langchain_core.messages import ToolMessage, convert_to_messages
 from langgraph.graph import END, START, StateGraph
 
 from . import metrics as metrics_mod
 from . import text
+from . import tools as tools_mod
 from .provider import ProviderError, SimulatedProvider
 from .retrieval import ROUTE_KNOWLEDGE
 
@@ -50,6 +55,8 @@ class ReplyState(TypedDict, total=False):
     model: bool
     route: str
     documents: list
+    transcript: list  # LangChain messages of a turn that used tools
+    offered: tuple    # names of the tools offered in the first round
     raw: Optional[str]
     error: Optional[str]
     answer: Any  # brain.Answer
@@ -101,18 +108,47 @@ async def retrieve(state, config):
 
 async def generate(state, config):
     brain = _brain(config)
-    messages = brain.messages(state['sender_id'], state['message'], greeting=state.get('greeting', False),
-                              group=state.get('group', False), heard=state.get('heard', ()),
-                              knowledge=state.get('documents', ()))
+    documents, transcript = state.get('documents', ()), state.get('transcript')
+    model = brain.chat_model()
+    if transcript:  # the lookups are in: answer now
+        model = model.bind_tools([spec for spec in tools_mod.SPECS if spec['name'] in state['offered']],
+                                 answer_now=True)
+        messages, offered = transcript, state['offered']
+    else:
+        specs = () if state.get('greeting') else tools_mod.available(brain, documents)
+        messages = convert_to_messages(brain.messages(
+            state['sender_id'], state['message'], greeting=state.get('greeting', False),
+            group=state.get('group', False), heard=state.get('heard', ()), knowledge=documents,
+            tools=bool(specs)))
+        offered = tuple(spec['name'] for spec in specs)
+        if specs:
+            model = model.bind_tools(specs)
     try:
-        result = await brain.chat_model().ainvoke(convert_to_messages(messages), priority=state['priority'])
+        result = await model.ainvoke(messages, priority=state['priority'])
     except ProviderError as error:
         return {'raw': None, 'error': error.kind}
+    if result.tool_calls:
+        if transcript:
+            return {'raw': None, 'error': 'empty'}  # it had to answer and asked again
+        return {'raw': None, 'error': None, 'offered': offered, 'transcript': [*messages, result]}
     return {'raw': result.content, 'error': None}
 
 
 def after_generate(state):
-    return ROUTE_FALLBACK if state.get('error') else 'validate'
+    if state.get('error'):
+        return ROUTE_FALLBACK
+    return 'tools' if state.get('raw') is None else 'validate'
+
+
+async def run_tools(state, config):
+    brain, results = _brain(config), []
+    for position, call in enumerate(state['transcript'][-1].tool_calls):
+        offered = state['offered'] if position < tools_mod.MAX_CALLS else ()
+        content, label = await tools_mod.run(brain, call['name'], call['args'], offered)
+        name = call['name'] if call['name'] in state['offered'] else 'unknown'
+        await brain.session.metrics.add(metrics_mod.TOOL_CALLS, labels={'tool': name, 'result': label})
+        results.append(ToolMessage(content=content, tool_call_id=call['id']))
+    return {'transcript': [*state['transcript'], *results]}
 
 
 async def validate(state, config):
@@ -135,14 +171,16 @@ async def fallback(state, config):
 def build():
     graph = StateGraph(ReplyState)
     for name, node in (('classify', classify), ('ai_answer', ai_answer), ('local', local),
-                       ('retrieve', retrieve), ('generate', generate), ('validate', validate),
+                       ('retrieve', retrieve), ('generate', generate), ('tools', run_tools), ('validate', validate),
                        ('fallback', fallback)):
         graph.add_node(name, node)
     graph.add_edge(START, 'classify')
     graph.add_conditional_edges('classify', lambda state: state['route'], {
         ROUTE_AI: 'ai_answer', ROUTE_LOCAL: 'local', ROUTE_KNOWLEDGE: 'retrieve', ROUTE_CHAT: 'generate'})
     graph.add_edge('retrieve', 'generate')
-    graph.add_conditional_edges('generate', after_generate, {'validate': 'validate', ROUTE_FALLBACK: 'fallback'})
+    graph.add_conditional_edges('generate', after_generate, {
+        'validate': 'validate', 'tools': 'tools', ROUTE_FALLBACK: 'fallback'})
+    graph.add_edge('tools', 'generate')
     for name in ('ai_answer', 'local', 'validate', 'fallback'):
         graph.add_edge(name, END)
     return graph.compile()

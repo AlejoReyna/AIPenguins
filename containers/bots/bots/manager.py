@@ -7,7 +7,7 @@ import random
 import time
 
 from .config import Config
-from .provider import MoonshotClient, SimulatedProvider
+from .provider import SimulatedProvider, make_client
 from .session import AuthFailure, BotSession
 from . import dialog_log as dialog_log_mod
 from . import metrics as metrics_mod
@@ -42,15 +42,8 @@ class BotManager:
                 per_minute=config.provider.max_requests_per_minute,
                 max_requests_per_day=config.provider.max_requests_per_day,
                 prices=config.provider.prices)
-            provider = MoonshotClient(
-                base_url=config.provider.base_url,
-                api_key=config.provider.api_key,
-                model=config.provider.model,
-                max_completion_tokens=config.provider.max_completion_tokens,
-                timeout=config.provider.timeout,
-                retries=config.provider.retries,
-                retry_wait=config.provider.retry_wait,
-                thinking=config.provider.thinking,
+            provider = make_client(
+                config.provider,
                 max_concurrent=min(config.provider.max_concurrent, config.policy.max_concurrent_requests),
                 metrics=self.metrics_facade(),
                 ledger=self.ledger)
@@ -62,6 +55,8 @@ class BotManager:
             self.music = None
         if self.music is not None:
             logger.info('music orders enabled for bots with music=true')
+        if config.tools_enabled:
+            logger.info('read-only lookups enabled for penguin replies')
         self.sessions = []
         nicknames = [bot.nickname for bot in config.bots]
         for position, bot in enumerate(config.bots):
@@ -76,6 +71,7 @@ class BotManager:
             # Peer knowledge prevents bot-to-bot echoes and unbounded threads.
             session.behavior.peer_bot_names = frozenset(
                 name for other, name in enumerate(nicknames) if other != position)
+            session.tools_enabled = config.tools_enabled
             self.sessions.append(session)
         for session in self.sessions:
             session.peer_bot_ids = lambda own=session: {

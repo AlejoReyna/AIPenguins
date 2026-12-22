@@ -35,7 +35,7 @@ def main():
             output.write(result.stdout)
         written.append(target)
 
-    for secret in ('bot-credentials', 'moonshot-api', 'puffle-service', 'cloudflared-token'):
+    for secret in ('bot-credentials', 'moonshot-api', 'anthropic-api', 'puffle-service', 'cloudflared-token'):
         capture(secret + '.json', ['get', 'secret', secret, '-o', 'json'], optional=True)
     found = subprocess.run(command + ['get', 'deploy', 'bots', '-o', 'name'], capture_output=True)
     if found.returncode == 0:
