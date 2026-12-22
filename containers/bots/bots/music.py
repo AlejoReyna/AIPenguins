@@ -1,6 +1,6 @@
 """Forward a player's OWN music order, said to a bot, to the puffle host (Spotify).
 
-«Cobra, pon despacito» in the Night Club changes the music of whoever said it, on
+«Cadence, pon despacito» in the Night Club changes the music of whoever said it, on
 the Spotify that player connected in «Mi puffle». A bot never picks music on its
 own initiative and never acts for someone else: it forwards the sender id that
 the world assigned to the chat line plus the speaker's words without the bot's

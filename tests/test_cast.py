@@ -53,7 +53,7 @@ class CastTests(unittest.TestCase):
 
     def test_no_card_preserves_stationary_anchor_walk_and_personality(self):
         doc = {'bots': [{'username': 'djia', 'password': 'synthetic-only',
-                         'nickname': 'DJ Cobra', 'aliases': ['Cobra'], 'room': 120,
+                         'nickname': 'Cadence', 'aliases': ['DJ'], 'room': 120,
                          'personality': 'DJ original', 'stationary': True,
                          'anchor': {'x': 322, 'y': 168}, 'repeat_action': 11,
                          'music': False}]}

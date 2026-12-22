@@ -209,7 +209,7 @@ class BotBehavior:
         await asyncio.sleep(random.uniform(*_POST_SEND_PACE))
 
     async def _music(self, sender_id, message, valid=None):
-        """«Cobra, pon despacito»: the speaker's own order on the speaker's own Spotify.
+        """«Cadence, pon despacito»: the speaker's own order on the speaker's own Spotify.
 
         True when the puffle host handled it (the bot then says the fixed result and
         the model never sees the order). Bots never send orders for other bots.

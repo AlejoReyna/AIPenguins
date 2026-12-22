@@ -12,19 +12,19 @@ from bots.text import strip_mention
 from support import FakeWorld
 from test_session import chats_from, make_session, start_running, stop_running, wait_until
 
-COBRA = ['DJ Cobra', 'djia', 'DJ', 'Cobra', 'Cadence']
+CADENCE = ['Cadence', 'djia', 'DJ']
 
 
 class StripMentionTests(unittest.TestCase):
     def test_bot_name_and_greeting_disappear(self):
-        for said in ('Cobra, pon despacito', 'pon despacito, cobra!', 'oye DJ Cobra: pon despacito',
+        for said in ('Cadence, pon despacito', 'pon despacito, cadence!', 'oye DJ Cadence: pon despacito',
                      'Cadence pon despacito', 'hey cadence, ¡pon despacito!'):
-            self.assertEqual(strip_mention(said, COBRA), 'pon despacito', said)
+            self.assertEqual(strip_mention(said, CADENCE), 'pon despacito', said)
 
     def test_other_words_stay(self):
-        self.assertEqual(strip_mention('Cobra siguiente canción', COBRA), 'siguiente canción')
+        self.assertEqual(strip_mention('Cadence siguiente canción', CADENCE), 'siguiente canción')
         self.assertEqual(strip_mention('Juanito, un café', ['Juanito', 'baristaia']), 'un café')
-        self.assertEqual(strip_mention('cobrador pon algo', COBRA), 'cobrador pon algo')
+        self.assertEqual(strip_mention('cadencerita pon algo', CADENCE), 'cadencerita pon algo')
 
 
 class ConfigTests(unittest.TestCase):

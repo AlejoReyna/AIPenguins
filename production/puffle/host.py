@@ -336,7 +336,7 @@ class Host:
         self.agent.forget(player)
         return {'ok': True}
 
-    # -- bots: a player asks a bot («Cobra, pon despacito») for HIS OWN music --
+    # -- bots: a player asks a bot («Cadence, pon despacito») for HIS OWN music --
     def bot_authorized(self, token):
         return bool(self.bots_secret and token and hmac.compare_digest(token, self.bots_secret))
 

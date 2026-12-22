@@ -116,8 +116,12 @@ class KnowledgeCorpusTests(unittest.TestCase):
         self.assertAlmostEqual(share['small_talk'], 0.15, delta=0.06)
         self.assertAlmostEqual(share['adversarial'], 0.15, delta=0.06)
         for item in items:
-            self.assertIn(item['bot'], fold(item['question']), item['id'])  # players name the bot by alias
-        self.assertEqual(eval_cases.load('human', sections), [])  # filled by hand, blind to the corpus
+            names = {item['bot'], *map(fold, eval_cases.BOTS[item['bot']]['aliases'])}
+            self.assertTrue(any(name in fold(item['question']) for name in names), item['id'])  # players name the bot by alias
+        human = eval_cases.load('human', sections)
+        self.assertGreaterEqual(len(human), 10)
+        for item in human:  # every item says who wrote it: only the h- ones were written blind to the corpus
+            self.assertIn({'h': 'escrita_por_persona', 'c': 'escrita_por_claude'}[item['id'][0]], item['tags'])
 
     def test_index_shape_is_validated(self):
         index = build_index()

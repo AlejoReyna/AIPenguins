@@ -36,7 +36,7 @@ MEASURED_WORK_AREAS = {
     'PizzeroIA': {'min_x': 365, 'max_x': 430, 'min_y': 258, 'max_y': 290},
 }
 
-# Fixed posts (centre of each measured zone). DJ Cobra / Cadence and Viterbos stay put.
+# Fixed posts (centre of each measured zone). Cadence and Viterbos stay put.
 MEASURED_WORK_POSTS = {
     'BaristaIA': None,
     # Cadence: fixed DJ booth post (tuned in-room 2026-11-05). stationary, no auto-dance.
@@ -50,7 +50,7 @@ DANCE_ACTION_ID = 11
 # Visible names after the work-bot makeover (username keys stay baristaia/djia/pizzeroia).
 WORK_VISIBLE = {
     'BaristaIA': ('Juanito', ['Barista']),
-    'DJIA': ('Cadence', ['DJ', 'Cobra', 'DJ Cobra', 'Cadence']),
+    'DJIA': ('Cadence', ['DJ', 'Cadence']),
     'PizzeroIA': ('Viterbos', ['Pizzero']),
 }
 

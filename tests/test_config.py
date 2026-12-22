@@ -111,7 +111,7 @@ class BuildConfigTests(unittest.TestCase):
 
     def test_stationary_anchor_parses(self):
         bot = parse_bot(0, {'username': 'djia', 'password': 'clave123',
-                            'nickname': 'DJ Cobra', 'room': 120,
+                            'nickname': 'Cadence', 'room': 120,
                             'stationary': True, 'anchor': {'x': 322, 'y': 168},
                             'repeat_action': 11})
         self.assertTrue(bot.stationary)

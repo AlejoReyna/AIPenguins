@@ -101,7 +101,7 @@ def main():
     elif args.apply_sql:
         apply_sql(full_makeover=False)
 
-    # Music orders said to a bot («Cobra, pon despacito») go to the puffle host when
+    # Music orders said to a bot («Cadence, pon despacito») go to the puffle host when
     # scripts/glaciar-dev-puffle.py created the shared bots secret volume.
     music_volume = f'{prefix}-puffle-bots'
     music = []

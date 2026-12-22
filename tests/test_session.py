@@ -152,11 +152,11 @@ class LoginAndChatTests(unittest.IsolatedAsyncioTestCase):
             await stop_running(stop_event, task)
 
     async def test_stationary_bot_repeats_dance_without_walking(self):
-        world = FakeWorld({'djia': 'DJ Cobra'})
+        world = FakeWorld({'djia': 'Cadence'})
         await world.start()
         document = config_document_world(world.port, **FAST)
         document['bots'] = [{
-            'username': 'djia', 'password': 'secreto1', 'nickname': 'DJ Cobra',
+            'username': 'djia', 'password': 'secreto1', 'nickname': 'Cadence',
             'room': 100, 'aliases': ['DJ'], 'stationary': True,
             'anchor': {'x': 40, 'y': 40}, 'repeat_action': 11,
         }]

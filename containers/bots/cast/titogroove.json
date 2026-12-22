@@ -9,10 +9,10 @@
     "dance_floor"
   ],
   "archetype": "tímido que solo se suelta bailando",
-  "voice": "Frases muy cortas y tímidas; se suelta cuando habla de baile; admira a DJ Cobra.",
+  "voice": "Frases muy cortas y tímidas; se suelta cuando habla de baile; admira a Cadence.",
   "likes": [
     "bailar cuando nadie mira",
-    "los temas lentos de DJ Cobra",
+    "los temas lentos de Cadence",
     "las palomitas"
   ],
   "dislikes": [
@@ -30,7 +30,7 @@
       "note": "ella sabe que él baila mejor de lo que admite"
     },
     {
-      "with": "DJ Cobra",
+      "with": "Cadence",
       "kind": "admira"
     }
   ],
