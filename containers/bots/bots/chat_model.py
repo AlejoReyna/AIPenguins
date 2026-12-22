@@ -3,7 +3,7 @@
 This is a thin adapter, not a replacement: every call still goes through the
 existing provider object, so the spend ledger reservation, the bounded retries
 (429, 5xx and network only), the concurrency semaphore, the request timeout and the
-token metrics in ``provider.MoonshotClient`` all keep working unchanged.
+token metrics in ``provider.HttpProvider`` all keep working unchanged.
 ``ChatOpenAI`` would bypass all of them. ``SimulatedProvider`` plugs in the same way,
 so tests run the real LangChain path with no network.
 
@@ -45,7 +45,7 @@ def _usage(usage):
     return {'input_tokens': prompt, 'output_tokens': completion, 'total_tokens': prompt + completion}
 
 
-class KimiChatModel(BaseChatModel):
+class ProviderChatModel(BaseChatModel):
     """``ainvoke(messages, priority=spend.P0, max_completion_tokens=None)``."""
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
@@ -55,7 +55,7 @@ class KimiChatModel(BaseChatModel):
 
     @property
     def _llm_type(self):
-        return 'moonshot-kimi'
+        return f"bots-{getattr(self.provider, 'name', 'simulated')}"
 
     @property
     def _identifying_params(self):
@@ -77,7 +77,7 @@ class KimiChatModel(BaseChatModel):
             asyncio.get_running_loop()
         except RuntimeError:
             return asyncio.run(self._agenerate(messages, stop=stop, **kwargs))
-        raise RuntimeError('KimiChatModel.invoke inside an event loop; use ainvoke')
+        raise RuntimeError('ProviderChatModel.invoke inside an event loop; use ainvoke')
 
     def bind_tools(self, tools, **kwargs):
         raise NotImplementedError('the penguins have no tools by design')

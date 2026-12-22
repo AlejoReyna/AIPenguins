@@ -31,7 +31,13 @@ world_capacity = "60"
 # bots_recall_enabled        = true # Phase 4 SQLite relationship notes on the budget PVC
 # bots_daily_spend_cap_usd    = 1.00
 # bots_monthly_spend_cap_usd  = 30.00
+# bots_weekly_spend_cap_usd   = 1.00 # the service default; binds before the monthly cap
 # bots_max_concurrent        = 4
+# Claude Haiku instead of Kimi: create Secret anthropic-api first (scripts/set-provider-key.py).
+# bots_provider                = "anthropic"
+# bots_max_requests_per_minute = 60
+# bots_max_requests_per_day    = 0 # only the USD caps apply
+# bots_conversation_cooldown   = 300
 # bots_memory_limit          = "192Mi"
 # bots_cpu_limit             = "250m"
 # bots_timezone              = "UTC" # pending owner choice

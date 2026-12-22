@@ -20,7 +20,7 @@ flowchart LR
     Gen -->|ok| V[validate]
     Gen -->|ProviderError| F[fallback]
   end
-  Gen --> K["KimiChatModel (BaseChatModel)"] --> P["MoonshotClient: spend ledger, retries, semaphore, metrics"]
+  Gen --> K["ProviderChatModel (BaseChatModel)"] --> P["Provider client: spend ledger, retries, semaphore, metrics"]
   R --> Ret["KnowledgeRetriever"] --> E["embedder sidecar 127.0.0.1:9104"]
   Ret --> S[("memory index or rag-postgres (pgvector)")]
   G --> Pub["Director publishes (typing delay, pose)"]
@@ -34,7 +34,7 @@ flowchart LR
 | Vector store | `vectorstore.py` | Both stores are LangChain `VectorStore`s. `IndexVectorStore` is an exact cosine search in RAM. `PgVectorStore` uses pgvector over async psycopg, opens one connection lazily and reconnects once. |
 | Router | `retrieval.route` | Local regex plus section vocabulary. No model call decides whether to retrieve. |
 | Graph | `reply_graph.py` | `StateGraph` with 7 nodes, compiled once and shared by all bots. The bot's `Brain` travels in `config["configurable"]`. |
-| Chat model | `chat_model.py` | `KimiChatModel(BaseChatModel)` wraps the existing provider. `bind_tools` is refused. |
+| Chat model | `chat_model.py` | `ProviderChatModel(BaseChatModel)` wraps the existing provider. `bind_tools` is refused. |
 | Evals | `evals/` | Free retrieval + router eval by category (v2 datasets). DeepEval + GEval generation eval, spend-gated, cross-provider judge. |
 
 ## Decisions, against the original plan

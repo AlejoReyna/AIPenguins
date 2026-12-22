@@ -61,6 +61,45 @@ variable "bots_monthly_spend_cap_usd" {
   }
 }
 
+variable "bots_weekly_spend_cap_usd" {
+  description = "ISO week (UTC). The service defaults to 1 USD, so this is the cap that binds first."
+  type        = number
+  default     = null
+  validation {
+    condition     = var.bots_weekly_spend_cap_usd == null ? true : var.bots_weekly_spend_cap_usd > 0
+    error_message = "The weekly spend cap must be positive (null preserves the service setting)."
+  }
+}
+
+variable "bots_max_requests_per_minute" {
+  type    = number
+  default = null
+  validation {
+    condition     = var.bots_max_requests_per_minute == null ? true : (var.bots_max_requests_per_minute >= 1 && floor(var.bots_max_requests_per_minute) == var.bots_max_requests_per_minute)
+    error_message = "Requests per minute must be a positive integer (null preserves the service setting)."
+  }
+}
+
+variable "bots_max_requests_per_day" {
+  description = "0 turns the request count off, so only the USD caps apply."
+  type        = number
+  default     = null
+  validation {
+    condition     = var.bots_max_requests_per_day == null ? true : (var.bots_max_requests_per_day >= 0 && floor(var.bots_max_requests_per_day) == var.bots_max_requests_per_day)
+    error_message = "Requests per day must be zero or a positive integer (null preserves the service setting)."
+  }
+}
+
+variable "bots_conversation_cooldown" {
+  description = "Seconds a room rests after penguins talk among themselves. Replies to people never wait for it."
+  type        = number
+  default     = null
+  validation {
+    condition     = var.bots_conversation_cooldown == null ? true : var.bots_conversation_cooldown >= 0
+    error_message = "The conversation cooldown cannot be negative."
+  }
+}
+
 variable "bots_max_concurrent" {
   type    = number
   default = null

@@ -22,7 +22,7 @@ variable "bots_provider_mode" {
   default = "simulated"
   validation {
     condition     = contains(["simulated", "api"], var.bots_provider_mode)
-    error_message = "Choose simulated or api. API mode can spend Moonshot balance."
+    error_message = "Choose simulated or api. API mode can spend provider balance."
   }
 }
 
@@ -38,6 +38,21 @@ variable "bots_replicas" {
 variable "bots_credentials_secret" {
   type    = string
   default = "bot-credentials"
+}
+
+variable "bots_provider" {
+  description = "Paid provider in api mode. moonshot (Kimi) stays the default until the operator switches."
+  type        = string
+  default     = "moonshot"
+  validation {
+    condition     = contains(["moonshot", "anthropic"], var.bots_provider)
+    error_message = "Choose moonshot or anthropic."
+  }
+}
+
+variable "bots_anthropic_secret" {
+  type    = string
+  default = "anthropic-api"
 }
 
 variable "bots_moonshot_secret" {
@@ -170,6 +185,11 @@ resource "kubernetes_deployment_v1" "bots" {
               var.bots_recall_enabled ? { BOTS_RECALL_ENABLED = "true" } : {},
               var.bots_daily_spend_cap_usd == null ? {} : { BOTS_DAILY_SPEND_CAP_USD = tostring(var.bots_daily_spend_cap_usd) },
               var.bots_monthly_spend_cap_usd == null ? {} : { BOTS_MONTHLY_SPEND_CAP_USD = tostring(var.bots_monthly_spend_cap_usd) },
+              var.bots_weekly_spend_cap_usd == null ? {} : { BOTS_WEEKLY_SPEND_CAP_USD = tostring(var.bots_weekly_spend_cap_usd) },
+              var.bots_max_requests_per_minute == null ? {} : { BOTS_MAX_REQUESTS_PER_MINUTE = tostring(var.bots_max_requests_per_minute) },
+              var.bots_max_requests_per_day == null ? {} : { BOTS_MAX_REQUESTS_PER_DAY = tostring(var.bots_max_requests_per_day) },
+              var.bots_conversation_cooldown == null ? {} : { BOTS_CONVERSATION_COOLDOWN = tostring(var.bots_conversation_cooldown) },
+              var.bots_provider == "moonshot" ? {} : { BOTS_PROVIDER = var.bots_provider },
               var.bots_max_concurrent == null ? {} : { BOTS_MAX_CONCURRENT = tostring(var.bots_max_concurrent) },
               var.bots_blocklist_config_map == null ? {} : { BOTS_BLOCKLIST_FILE = "/etc/bots-filter/blocklist.txt" },
               local.x402_bridge ? { BOTS_X402_BRIDGE_PORT = "9103" } : {},
@@ -221,6 +241,20 @@ resource "kubernetes_deployment_v1" "bots" {
                 secret_key_ref {
                   name = var.bots_moonshot_secret
                   key  = "MOONSHOT_API_KEY"
+                  # Kept next to Claude only to switch back; the pod must start without it.
+                  optional = var.bots_provider == "moonshot" ? null : true
+                }
+              }
+            }
+          }
+          dynamic "env" {
+            for_each = var.bots_provider_mode == "api" && var.bots_provider == "anthropic" ? [1] : []
+            content {
+              name = "ANTHROPIC_API_KEY"
+              value_from {
+                secret_key_ref {
+                  name = var.bots_anthropic_secret
+                  key  = "ANTHROPIC_API_KEY"
                 }
               }
             }
@@ -467,7 +501,7 @@ resource "kubernetes_network_policy_v1" "bots_egress" {
       for_each = var.bots_provider_mode == "api" ? [1] : []
       content {
         # NetworkPolicy cannot restrict by FQDN. This permits public HTTPS,
-        # not just Moonshot; private/LAN/link-local destinations are excluded.
+        # not just the provider; private/LAN/link-local destinations are excluded.
         to {
           ip_block {
             cidr   = "0.0.0.0/0"

@@ -28,7 +28,7 @@ from collections import deque
 
 from . import spend, text
 from .brain import Brain, parse_reply
-from .provider import MoonshotClient, ProviderError, SimulatedProvider
+from .provider import ProviderError, SimulatedProvider, make_client
 
 logger = logging.getLogger('bots.x402')
 
@@ -240,11 +240,9 @@ class X402Bridge:
             return None
         if max_per_minute >= ledger_rate:
             raise ValueError('BOTS_X402_MAX_PER_MINUTE must stay below the ledger per-minute cap')
-        provider = MoonshotClient(
-            base_url=provider_config.base_url, api_key=provider_config.api_key,
-            model=provider_config.model, max_completion_tokens=provider_config.max_completion_tokens,
-            timeout=float(env.get('BOTS_X402_PROVIDER_TIMEOUT', '10')), retries=0,
-            thinking=provider_config.thinking, max_concurrent=max_inflight,
+        provider = make_client(
+            provider_config, timeout=float(env.get('BOTS_X402_PROVIDER_TIMEOUT', '10')), retries=0,
+            max_concurrent=max_inflight,
             metrics=manager.metrics_facade(), ledger=CostTap(manager.ledger))
         return cls(manager.sessions, provider, port=port, max_inflight=max_inflight,
                    max_per_minute=max_per_minute)

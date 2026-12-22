@@ -55,7 +55,7 @@ from langchain_core.messages import HumanMessage  # noqa: E402
 import bot_harness  # noqa: E402
 import eval_cases  # noqa: E402
 from bots import knowledge, spend  # noqa: E402
-from bots.chat_model import KimiChatModel  # noqa: E402
+from bots.chat_model import ProviderChatModel  # noqa: E402
 from bots.embeddings import SidecarEmbeddings  # noqa: E402
 from bots.provider import MoonshotClient  # noqa: E402
 from bots.retrieval import KnowledgeRetriever, vocabulary_from  # noqa: E402
@@ -245,7 +245,7 @@ def claude_cli_judge(model_name):
 def kimi_judge(model_name):
     from deepeval.models import DeepEvalBaseLLM
     client = MoonshotClient(BASE_URLS['kimi'], os.environ[KEYS['kimi']], model=model_name, max_completion_tokens=1024)
-    chat = KimiChatModel(provider=client)
+    chat = ProviderChatModel(provider=client)
 
     class KimiJudge(DeepEvalBaseLLM):
         def load_model(self):

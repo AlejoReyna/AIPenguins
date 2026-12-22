@@ -11,7 +11,7 @@ import re
 from dataclasses import dataclass
 
 from . import actions, as2, orders, reply_graph, safety, spend, text
-from .chat_model import KimiChatModel
+from .chat_model import ProviderChatModel
 from .provider import ProviderError, SimulatedProvider
 
 GLOBAL_RULES = (
@@ -231,7 +231,7 @@ class Brain:
         """The session's provider behind LangChain's chat-model interface (cached per provider)."""
         provider = self.session.provider
         if self._chat_model is None or self._chat_model.provider is not provider:
-            self._chat_model = KimiChatModel(provider=provider)
+            self._chat_model = ProviderChatModel(provider=provider)
         return self._chat_model
 
     async def scene(self, others, maximum=None):

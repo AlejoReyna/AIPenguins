@@ -51,12 +51,24 @@ class ServerConfig:
         self.auth_timeout = float(auth_timeout)
 
 
+# Per provider: endpoint, model, the variable with its key and USD per million tokens
+# (input, cached input, output). Kimi: platform.kimi.ai; Claude: platform.claude.com, prompts
+# up to 100,000 tokens (these are around 1,000).
+PROVIDERS = {
+    'moonshot': {'base_url': 'https://api.moonshot.ai/v1', 'model': 'kimi-k2.6',
+                 'key_env': 'MOONSHOT_API_KEY', 'prices': (0.95, 0.16, 4.0)},
+    'anthropic': {'base_url': 'https://api.anthropic.com/v1', 'model': 'claude-haiku-5-5',
+                  'key_env': 'ANTHROPIC_API_KEY', 'prices': (0.10, 0.01, 0.50)},
+}
+
+
 class ProviderConfig:
     def __init__(self, mode, base_url, api_key, model, max_completion_tokens,
                  timeout, retries, retry_wait, thinking, max_concurrent,
                  fallback_replies, max_requests_per_day=100, budget_path='/var/lib/bots/budget.json',
                  daily_usd=1.0, monthly_usd=30.0, max_requests_per_minute=6, prices=None,
-                 weekly_usd=1.0):
+                 weekly_usd=1.0, name='moonshot'):
+        self.name = name
         self.mode = mode
         self.base_url = base_url
         self.api_key = api_key
@@ -361,7 +373,10 @@ def _parse_dialogue(raw, env):
     for key, default in DialogueConfig.DEFAULTS.items():
         minimum = (1 if key in ('player_daily_limit', 'queue_size', 'group_max')
                    else 3 if key == 'scene_lines' else 0)
-        value = _number(raw, key, default, minimum, 'dialogue')
+        if key == 'conversation_cooldown':
+            value = _setting(env, 'BOTS_CONVERSATION_COOLDOWN', raw, key, default, minimum, 'dialogue')
+        else:
+            value = _number(raw, key, default, minimum, 'dialogue')
         if key.endswith('chance') or key in ('greeting_model_share', 'chattiness_weight'):
             if value > 1:
                 raise ConfigError(f'dialogue.{key}: probability must be at most 1')
@@ -679,13 +694,13 @@ def _read_json_file(path, origin):
     return document
 
 
-def _prices(raw, env):
+def _prices(raw, env, defaults):
     if not isinstance(raw, dict):
         raise ConfigError('provider.prices must be an object')
     values = {}
-    for key, env_key, default in (('input_per_m', 'BOTS_PRICE_INPUT_PER_M', 0.95),
-                                  ('cached_input_per_m', 'BOTS_PRICE_CACHED_INPUT_PER_M', 0.16),
-                                  ('output_per_m', 'BOTS_PRICE_OUTPUT_PER_M', 4.0)):
+    for key, env_key, default in (('input_per_m', 'BOTS_PRICE_INPUT_PER_M', defaults[0]),
+                                  ('cached_input_per_m', 'BOTS_PRICE_CACHED_INPUT_PER_M', defaults[1]),
+                                  ('output_per_m', 'BOTS_PRICE_OUTPUT_PER_M', defaults[2])):
         values[key] = _setting(env, env_key, raw, key, default, 0.0, 'provider.prices')
     return spend_mod.Prices(**values)
 
@@ -788,17 +803,27 @@ def build_config(document, env=None):
     mode = str(env.get('BOTS_PROVIDER_MODE', provider_raw.get('mode', 'simulated')))
     if mode not in ('api', 'simulated'):
         raise ConfigError('provider.mode must be "api" or "simulated"')
-    api_key = env.get('MOONSHOT_API_KEY', provider_raw.get('api_key'))
+    document_name = str(provider_raw.get('name', 'moonshot'))
+    name = str(env.get('BOTS_PROVIDER') or document_name)
+    if name not in PROVIDERS:
+        raise ConfigError(f'provider.name must be one of {", ".join(sorted(PROVIDERS))}')
+    known = PROVIDERS[name]
+    if name != document_name:
+        # BOTS_PROVIDER switched away from the document's provider: its endpoint, model, key
+        # and prices belong to the other company and must never be sent to this one.
+        provider_raw = {key: value for key, value in provider_raw.items()
+                        if key not in ('base_url', 'model', 'api_key', 'prices')}
+    api_key = env.get(known['key_env'], provider_raw.get('api_key'))
     if api_key is None or str(api_key) == '':
         if mode == 'api':
             raise ConfigError(
-                'Moonshot API key missing: provide MOONSHOT_API_KEY through the '
+                f'{name} API key missing: provide {known["key_env"]} through the '
                 'Secret (mode "api") or set provider.mode="simulated" for tests')
         api_key = None
     base_url = str(env.get('BOTS_PROVIDER_BASE_URL',
-                           provider_raw.get('base_url', 'https://api.moonshot.ai/v1')))
+                           provider_raw.get('base_url', known['base_url'])))
     model = str(env.get('BOTS_PROVIDER_MODEL',
-                        provider_raw.get('model', 'kimi-k2.6')))
+                        provider_raw.get('model', known['model'])))
     thinking = str(provider_raw.get('thinking', 'disabled'))
     if thinking not in ('enabled', 'disabled', 'auto'):
         raise ConfigError('provider.thinking must be enabled, disabled or auto')
@@ -812,7 +837,7 @@ def build_config(document, env=None):
     if not fallback_replies:
         raise ConfigError('provider.fallback_replies must not be empty')
     provider = ProviderConfig(
-        mode=mode, base_url=base_url, api_key=api_key, model=model,
+        name=name, mode=mode, base_url=base_url, api_key=api_key, model=model,
         max_completion_tokens=_number(provider_raw, 'max_completion_tokens',
                                       120, 16, 'provider'),
         timeout=_number(provider_raw, 'timeout', 30.0, 1.0, 'provider'),
@@ -830,7 +855,7 @@ def build_config(document, env=None):
         max_requests_per_minute=_setting(env, 'BOTS_MAX_REQUESTS_PER_MINUTE', provider_raw,
                                          'max_requests_per_minute',
                                          _number(policy_raw, 'requests_per_minute', 6, 1, 'policy'), 1, 'provider'),
-        prices=_prices(provider_raw.get('prices') or {}, env))
+        prices=_prices(provider_raw.get('prices') or {}, env, known['prices']))
     if provider.monthly_usd < provider.daily_usd:
         raise ConfigError('provider: "monthly_usd" must be at least "daily_usd"')
 

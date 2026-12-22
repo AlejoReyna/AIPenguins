@@ -44,7 +44,7 @@ Comandos útiles:
 ### Tres bots de trabajo (por defecto)
 
 `prepare-work-bots.py` crea `.local/bots/work-credentials.json`. `bots` los registra
-en Dash y levanta el servicio en modo **`simulated`** (sin Moonshot).
+en Dash y levanta el servicio en modo **`simulated`** (sin proveedor de pago).
 
 ### Cast completo (23 fichas)
 
@@ -56,10 +56,10 @@ python3 scripts/glaciar-dev.py bots --cast
 
 La primera vez registra muchas cuentas; las siguientes: `--skip-register`.
 
-### API real (Moonshot)
+### API real (Claude o Kimi)
 
 ```bash
-export MOONSHOT_API_KEY='...'
+export BOTS_PROVIDER=anthropic ANTHROPIC_API_KEY='...'   # o MOONSHOT_API_KEY con Kimi
 python3 scripts/glaciar-dev.py bots --provider api
 ```
 

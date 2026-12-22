@@ -8,7 +8,7 @@
 * ``classify`` is local: the honesty answer («¿eres un bot?») and model-off turns
   never reach the provider; a game question goes to ``retrieve``, small talk does not.
 * ``retrieve`` adds at most ``top_k`` knowledge chunks and never fails the turn.
-* ``generate`` calls the provider through ``KimiChatModel``; a ``ProviderError``
+* ``generate`` calls the provider through ``ProviderChatModel``; a ``ProviderError``
   (spend refusal, timeout, 4xx/5xx after retries) routes to ``fallback``.
 * ``validate`` parses the closed ``{"say","do"}`` JSON and applies the same
   sanitize -> output filter -> length cap as every other line.
