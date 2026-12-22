@@ -52,6 +52,12 @@ flowchart LR
 - **The reply limit is 54 characters, not 48.** That is what `GLOBAL_RULES` and the output filter enforce today.
 - **The embedder listens on port 9104.** The x402 bridge already listens on 9103 inside the bots pod.
 
+## Price joke
+
+A price question («cuanto cuesta», «how much is») gets a fixed line from `easter_eggs.py`, such as
+"Aqui somos comunistas, pero no le digas a nadie...". It never reaches the model, so it is free and always
+fits the balloon.
+
 ## Grounding
 
 Retrieval alone did not stop inventions, so three things back it up:

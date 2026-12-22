@@ -73,7 +73,7 @@ class PostTests(GraphCase):
 
     async def test_an_invented_price_becomes_i_do_not_know(self):
         self.wire(110, '{"say":"Un capuchino cuesta 150 monedas","do":"dance"}')
-        answer = await self.ask('cuanto cuesta un capuchino')
+        answer = await self.ask('me das un capuchino')
         self.assertIn(answer.say, grounding.UNKNOWN)
         self.assertEqual((answer.action, answer.source), (None, 'local'))
 

@@ -1,6 +1,7 @@
 """One human-addressed reply as a LangGraph ``StateGraph``.
 
     START -> classify -+-> ai_answer ----------------------------------> END
+                       +-> price_joke ---------------------------------> END
                        +-> local ---------------------------------------> END
                        +-> retrieve -> generate -+-> validate ----------> END
                        +-------------> generate -+-> fallback ----------> END
@@ -8,7 +9,7 @@
                                          +-tools-+   (at most once, Claude only)
 
 * ``classify`` is local: the honesty answer («¿eres un bot?») and model-off turns
-  never reach the provider; a game question goes to ``retrieve``, small talk does not.
+  never reach the provider, and neither does a price question (``easter_eggs.py``); a game question goes to ``retrieve``, small talk does not.
 * ``retrieve`` adds at most ``top_k`` knowledge chunks and never fails the turn.
 * ``generate`` calls the provider through ``ProviderChatModel``; a ``ProviderError``
   (spend refusal, timeout, 4xx/5xx after retries) routes to ``fallback``.
@@ -35,12 +36,13 @@ from langchain_core.messages import ToolMessage, convert_to_messages
 from langgraph.graph import END, START, StateGraph
 
 from . import metrics as metrics_mod
-from . import grounding, text
+from . import easter_eggs, grounding, text
 from . import tools as tools_mod
 from .provider import ProviderError, SimulatedProvider
 from .retrieval import ROUTE_KNOWLEDGE
 
 ROUTE_AI = 'ai_question'
+ROUTE_PRICE = 'price_joke'
 ROUTE_LOCAL = 'local'
 ROUTE_CHAT = 'chat'
 ROUTE_FALLBACK = 'fallback'
@@ -77,6 +79,8 @@ async def classify(state, config):
     brain = _brain(config)
     if asks_about_ai(state['message']) and not state.get('greeting'):
         route = ROUTE_AI
+    elif easter_eggs.asks_price(state['message']) and not state.get('greeting'):
+        route = ROUTE_PRICE
     elif not state.get('model', True):
         route = ROUTE_LOCAL
     elif (brain.retriever is not None and not state.get('greeting')
@@ -97,6 +101,11 @@ async def ai_answer(state, config):
         phrase = ('Yes, I am an AI playing with you.' if english
                   else 'Si, soy una IA que juega contigo en la isla.')
     return {'answer': await brain.safe(phrase)}
+
+
+async def price_joke(state, config):
+    brain = _brain(config)
+    return {'answer': await brain.safe(easter_eggs.price_line(state['message'], brain.rng, state.get('heard', ())))}
 
 
 async def local(state, config):
@@ -178,18 +187,18 @@ async def fallback(state, config):
 
 def build():
     graph = StateGraph(ReplyState)
-    for name, node in (('classify', classify), ('ai_answer', ai_answer), ('local', local),
+    for name, node in (('classify', classify), ('ai_answer', ai_answer), ('price_joke', price_joke), ('local', local),
                        ('retrieve', retrieve), ('generate', generate), ('tools', run_tools), ('validate', validate),
                        ('fallback', fallback)):
         graph.add_node(name, node)
     graph.add_edge(START, 'classify')
     graph.add_conditional_edges('classify', lambda state: state['route'], {
-        ROUTE_AI: 'ai_answer', ROUTE_LOCAL: 'local', ROUTE_KNOWLEDGE: 'retrieve', ROUTE_CHAT: 'generate'})
+        ROUTE_AI: 'ai_answer', ROUTE_PRICE: 'price_joke', ROUTE_LOCAL: 'local', ROUTE_KNOWLEDGE: 'retrieve', ROUTE_CHAT: 'generate'})
     graph.add_edge('retrieve', 'generate')
     graph.add_conditional_edges('generate', after_generate, {
         'validate': 'validate', 'tools': 'tools', ROUTE_FALLBACK: 'fallback'})
     graph.add_edge('tools', 'generate')
-    for name in ('ai_answer', 'local', 'validate', 'fallback'):
+    for name in ('ai_answer', 'price_joke', 'local', 'validate', 'fallback'):
         graph.add_edge(name, END)
     return graph.compile()
 

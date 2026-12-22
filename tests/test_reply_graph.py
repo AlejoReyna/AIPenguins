@@ -87,7 +87,7 @@ class ReplyGraphTests(unittest.IsolatedAsyncioTestCase):
     async def test_topology(self):
         graph = reply_graph.REPLY_GRAPH.get_graph()
         self.assertEqual(set(graph.nodes) - {'__start__', '__end__'},
-                         {'classify', 'ai_answer', 'local', 'retrieve', 'generate', 'tools', 'validate', 'fallback'})
+                         {'classify', 'ai_answer', 'price_joke', 'local', 'retrieve', 'generate', 'tools', 'validate', 'fallback'})
         edges = {(e.source, e.target) for e in graph.edges}
         for edge in (('__start__', 'classify'), ('classify', 'retrieve'), ('retrieve', 'generate'),
                      ('generate', 'validate'), ('generate', 'fallback'), ('generate', 'tools'), ('tools', 'generate'), ('validate', '__end__')):
