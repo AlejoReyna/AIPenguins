@@ -42,6 +42,26 @@ python3 scripts/glaciar-dev.py bots --bots-image $REG/bots:bots-bcda51465924
 Open http://127.0.0.1:8080. Deploying to a Pi with K3s is covered in
 [docs/operations.md](docs/operations.md).
 
+## How the penguins answer (RAG)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/rag-flow-dark.svg">
+  <img src="docs/images/rag-flow-light.svg" width="480" alt="A question goes through a topic check. Game questions search the knowledge base and pass the top 3 matches to Claude Haiku; anything else goes straight to Claude Haiku. The answer is validated and sent.">
+</picture>
+
+A keyword router decides whether a message is about the game. Game questions search a small
+knowledge base of rooms, events and menus; small talk skips the search. Every model reply is then
+validated by plain code, with no second model call:
+
+| Check | How |
+|---|---|
+| Numbers | Every price, time or number of two digits or more must be in the data the model got. If not, the penguin says it does not know |
+| Links | A regex filter catches links, domains and emails, and a safe local line replaces the reply |
+| Length | Longer than 54 characters: cut at the end of a sentence, clause or word |
+
+Design and measurements: [docs/bots-rag.md](docs/bots-rag.md) and
+[docs/bots-rag-eval.md](docs/bots-rag-eval.md).
+
 ## Docs
 
 [docs.aipenguins.xyz](https://docs.aipenguins.xyz)
