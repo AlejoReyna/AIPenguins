@@ -28,11 +28,11 @@ class BotMakeoverTest(unittest.TestCase):
         self.assertEqual([bot.nickname for bot in config.bots], ['Juanito', 'Cadence', 'Viterbos'])
         for alias, expected in [('Juanito', 'Juanito'), ('Barista', 'Juanito'),
                                 ('Cadence', 'Cadence'), ('DJ', 'Cadence'),
-                                ('Cobra', 'Cadence'), ('DJ Cobra', 'Cadence'),
                                 ('Viterbos', 'Viterbos'),
                                 ('Pizzero', 'Viterbos')]:
             self.assertEqual([bot.nickname for bot in config.bots
                               if mentions(alias + ' hola', bot.mention_names)], [expected])
+        self.assertFalse(any(mentions('cobra hola', bot.mention_names) for bot in config.bots))  # her former name
 
     def test_unknown_or_wrong_room_rejected(self):
         original = bot_accounts.work_config_document()

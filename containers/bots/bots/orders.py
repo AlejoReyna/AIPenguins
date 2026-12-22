@@ -49,4 +49,5 @@ def is_waiter(bot):
 
 
 ORDER_INSTRUCTION = ('El jugador te esta haciendo un pedido. Tomalo en tu personaje: confirma en una '
-                     'frase corta lo que pidio y dile que ya sale. No cobres, no des precios ni objetos.')
+                     'frase corta lo que pidio y dile que ya sale. Si no dijo cual quiere, preguntale; no lo elijas tu. '
+                     'No cobres, no des precios ni objetos.')

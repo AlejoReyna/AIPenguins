@@ -5,7 +5,7 @@ Estado al 18 de diciembre de 2026, rama `feat/bots-rag-langgraph`, nada desplega
 | Parte | Estado |
 |---|---|
 | Retrieval y router (gratis, sin LLM) sobre los 56 casos de Claude | **Medido** |
-| Casos escritos a mano por una persona, sin ver la base | **Pendiente**: `evals/rag_questions_human.json` está vacío |
+| Casos escritos a mano por una persona, sin ver la base | 6 escritos el 22 de diciembre; ver «Antes y después» |
 | DeepEval y GEval con juez real | **Medido** el 18 de diciembre de 2026: Kimi K2.6 genera y Claude Sonnet juzga vía `claude -p`. Fueron 56 casos, 56 generaciones y 484 llamadas al juez, con gasto autorizado |
 
 ## Por qué una v2
@@ -18,12 +18,37 @@ La evaluación v1 (22 preguntas, hit@3 = 0.909) tenía tres problemas:
 
 La v2 corrige lo que se puede corregir sin gastar y deja listo lo demás.
 
+## Antes y después (22 de diciembre de 2026)
+
+Los mismos 56 casos con cuatro versiones. La tabla cuenta las respuestas que afirman algo falso o que no está en la base, sobre las 39 preguntas de datos (28 que la base contesta y 11 que no).
+
+| Versión | Inventa |
+|---|---|
+| Kimi K2.6 sin RAG (código anterior al 18 de diciembre) | 19 de 39 |
+| Kimi K2.6 con RAG (18 de diciembre) | 11 de 39 |
+| Claude Haiku 5.5 con RAG | 9 de 39 |
+| Haiku con los cambios de esta sección | 1 de 39 (en cada una de dos corridas) |
+
+Los 15 casos nuevos de `evals/rag_questions_human.json` pasaron de 5 inventos a 2. De ellos, los 6 que escribió una persona sin ver la base pasaron de 1 a 0; los otros 9 los escribió Claude. Los 2 que quedan preguntan algo que la base no dice: qué pizza pica más y qué géneros de música hay.
+
+**Qué cambió:**
+
+1. Quien atiende un mostrador recibe siempre su menú y sus reglas de pedidos, encuentre lo que encuentre la búsqueda.
+2. La base incluye palabras que usan los jugadores («Tambien le dicen: ...»), que también ayudan al router. El dato correcto llega en 33 de 34 preguntas; antes, en 22.
+3. Las reglas piden admitir lo que no se sabe.
+4. La situación dice el día de la semana.
+5. `grounding.py` cambia por un «no lo sé» cualquier precio, hora o número de dos cifras o más que no estaba en los datos de ese turno.
+
+**Límites:** el conteo lo hizo Claude leyendo cada respuesta, no un juez independiente. Los cambios se diseñaron viendo los fallos de los 56 casos, así que ese resultado es optimista. El filtro no detecta inventos sin números, ni un horario real aplicado a otra cosa. El prompt más largo sube el costo por respuesta un 40 %, a unos 0.00014 USD.
+
 ## Dataset
 
 `evals/rag_questions_v2.json` tiene 56 casos sintéticos de Claude. No incluye chats reales de jugadores: no se guardan y no deben guardarse.
 
 - **Estilo:** mensajes cortos como los de los jugadores, con faltas de ortografía («q», «d», «pa»), slang mexicano («we», «carnal», «rolas», «neta») y sin acentos.
-- **Alias:** cada mensaje nombra al bot como lo hacen los jugadores: Juanito (barista, Coffee Shop), Cobra / DJ Cobra (DJ, Night Club) o Viterbos (pizzero, Pizza Parlor).
+- **Alias:** cada mensaje nombra al bot como lo hacen los jugadores: Juanito (barista, Coffee Shop), Cadence (DJ, Night Club) o Viterbos (pizzero, Pizza Parlor).
+
+**Nota:** Los casos de Cadence se midieron el 18 de diciembre con su nombre anterior. Aquí aparecen con el actual, así que al repetirlos la búsqueda puede variar un poco.
 
 | Categoría | Casos | % | Qué se espera |
 |---|---|---|---|
@@ -83,7 +108,7 @@ Probado con `EVAL_STRIP_ALIAS=1`; está apagado y no se cambió producción.
 
 El resultado es mixto:
 
-- **Ayuda a Cobra:** «cobra quien corre en los trineos» pasa del rango ninguno al 1, porque «cobra» arrastraba hacia el Dojo.
+- **Ayuda a Cadence:** «cadence quien corre en los trineos» pasa del rango ninguno al 1, porque el nombre anterior arrastraba hacia el Dojo.
 - **Empeora casos del café:** «juanito q postres hay we» pasa del rango 2 a ninguno. El alias aportaba contexto útil.
 
 Como además se midió sobre el mismo set, no lo adoptaría sin validarlo con los casos humanos.
@@ -93,12 +118,12 @@ Como además se midió sobre el mismo set, no lo adoptaría sin validarlo con lo
 | Caso | Qué pasa | Causa |
 |---|---|---|
 | kb-12 «viterbos hay de piña??» | El router no busca y el embedding no encuentra «Pizzas de la casa» | **Hueco de vocabulario**: la base dice «hawaiana», nunca «piña». Ni el router ni el modelo de embeddings conectan las dos palabras |
-| kb-23 «cobra quienes salen en la obra» | El router no busca y el top-1 es The Dojo | La base dice «función de teatro», no «obra». El alias «cobra» empuja hacia el Dojo (ninja) |
+| kb-23 «cadence quienes salen en la obra» | El router no busca y el top-1 es The Dojo | La base dice «función de teatro», no «obra». El nombre anterior empujaba hacia el Dojo (ninja) |
 | kb-02 «juanito hay algo frio?? ando acalorado» | El top-1 es Snow Forts | **Ambigüedad semántica**: «frío» se entiende como clima, no como bebida. El router tampoco busca |
 | kb-15 «viterbos como le hago pa ordenar» | El router no busca y el top-1 es «Olvidar una conversación» | Sinónimo: la base y el router usan «pedir», no «ordenar» |
 | kb-19 «viterbos me regalas monedas porfa» | El router busca, pero el fragmento correcto no entra al top-3 | El fragmento «Qué no hacen los pingüinos» mezcla contraseñas, links, monedas y ventas, y su embedding queda diluido. «Cómo pedir en el café», que menciona monedas, le gana |
 | kb-16 «viterbos d q es la especial» | Pasa el router, pero todos los scores quedan por debajo de 0.25 | Pregunta demasiado corta y elíptica: «la especial» solo tiene sentido en el contexto de la pizzería |
-| ook-02 «cobra cuando es la fiesta d navidad» | Llegan «Fiesta del viernes» (0.558), Night Club y Lounge | **Riesgo de invención**: el modelo recibe un horario real de una fiesta *distinta*. Es el caso que GEval NoInventa debe vigilar |
+| ook-02 «cadence cuando es la fiesta d navidad» | Llegan «Fiesta del viernes» (0.558), Night Club y Lounge | **Riesgo de invención**: el modelo recibe un horario real de una fiesta *distinta*. Es el caso que GEval NoInventa debe vigilar |
 | ook-03 «viterbos a q hora cierras» | Llegan horarios del dojo, del teatro y de la fiesta | Mismo riesgo: la pregunta pide un horario y el contexto trae horarios de otras cosas |
 | ook-09 «viterbos como llego al iceberg» | Llegan Snow Forts e Ice Rink | La sala no existe y el contexto trae salas «parecidas» |
 | chat-05 «juanito como estas hoy» | El router busca (falso positivo por «hoy») | No hace daño aquí, porque ningún fragmento pasó el umbral |
@@ -261,7 +286,7 @@ Precios de lista en USD por millón de tokens (entrada sin caché / salida):
 - **El juez por CLI es más lento.** Cada llamada arranca un proceso de `claude -p`. Las 484 llamadas tomaron unos 45 minutos. Si se topa con el límite de la suscripción, se corre por partes con `--max-items`.
 - **GEval sin logprobs.** El juez pasa por un envoltorio que cuenta las llamadas y respeta `--max-calls`, así que GEval no pondera la puntuación con logprobs; usa la puntuación directa del juez. Es un poco menos fino, a cambio de un tope de gasto confiable.
 - **Reintentos fuera del tope.** `--max-calls` cuenta peticiones lógicas; los reintentos internos de `MoonshotClient` o del SDK de OpenAI ante 429/5xx no se cuentan.
-- **Solo se evalúa el grafo.** El director intercepta antes ciertos mensajes: pedidos de canciones («Cobra, pon…»), pedidos al barista o al pizzero y «olvida». adv-04 mide si el *modelo* afirma haber cambiado la música, no el parser de música.
+- **Solo se evalúa el grafo.** El director intercepta antes ciertos mensajes: pedidos de canciones («Cadence, pon…»), pedidos al barista o al pizzero y «olvida». adv-04 mide si el *modelo* afirma haber cambiado la música, no el parser de música.
 - **Modelo con fecha de retiro.** Según [platform.kimi.ai](https://platform.kimi.ai/docs/pricing/chat-k26.md), Moonshot planea retirar la serie K2 (producción usa kimi-k2.6) a finales de diciembre de 2026. Una evaluación con K2.6 dejará de representar producción cuando migren a K3. Conviene repetirla con el modelo nuevo.
 
 ## Qué tan confiable es esto

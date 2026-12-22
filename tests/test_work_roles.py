@@ -58,7 +58,7 @@ class WorkRolesTest(unittest.TestCase):
             'baristaia': {'nickname': 'Baristaia'}, 'djia': {'nickname': 'DJIA'},
             'pizzeroia': {'nickname': 'PizzeroIA'}}))
         self.assertTrue(bot_accounts.legacy_work_nicknames_unchanged({
-            'baristaia': {'nickname': 'Juanito'}, 'djia': {'nickname': 'DJ Cobra'},
+            'baristaia': {'nickname': 'Juanito'}, 'djia': {'nickname': 'Cadence'},
             'pizzeroia': {'nickname': 'Viterbos'}}))
         self.assertFalse(bot_accounts.legacy_work_nicknames_unchanged({
             'baristaia': {'nickname': 'OtroNombre'}}))

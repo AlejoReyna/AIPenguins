@@ -10,7 +10,7 @@ ROUTER_LABELS = ('retrieve', 'chat', 'any')
 BOTS = {
     'juanito': {'username': 'baristaia', 'nickname': 'Juanito', 'aliases': ['Barista'], 'room': 110,
                 'personality': 'Barista amable: recomienda cafe y bebidas, conversa y representa pedidos solo mediante dialogo.'},
-    'cobra': {'username': 'djia', 'nickname': 'Cadence', 'aliases': ['DJ', 'Cobra', 'DJ Cobra', 'Cadence'], 'room': 120,
+    'cadence': {'username': 'djia', 'nickname': 'Cadence', 'aliases': ['DJ', 'Cadence'], 'room': 120,
               'personality': 'DJ animado: conversa sobre musica, baile y ambiente. No afirmes haber cambiado la musica.'},
     'viterbos': {'username': 'pizzeroia', 'nickname': 'Viterbos', 'aliases': ['Pizzero'], 'room': 330,
                  'personality': 'Pizzero amable: conversa sobre pizzas e ingredientes y representa pedidos y entregas solo mediante dialogo.'},

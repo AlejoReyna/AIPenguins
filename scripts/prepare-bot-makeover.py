@@ -18,7 +18,7 @@ from bots.config import build_config
 
 PROFILES = {
     'baristaia': ('Juanito', ['Barista'], 110),
-    'djia': ('Cadence', ['DJ', 'Cobra', 'DJ Cobra', 'Cadence'], 120),
+    'djia': ('Cadence', ['DJ', 'Cadence'], 120),
     'pizzeroia': ('Viterbos', ['Pizzero'], 330),
 }
 

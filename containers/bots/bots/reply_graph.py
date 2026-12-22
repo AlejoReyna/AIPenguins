@@ -1,6 +1,7 @@
 """One human-addressed reply as a LangGraph ``StateGraph``.
 
     START -> classify -+-> ai_answer ----------------------------------> END
+                       +-> price_joke ---------------------------------> END
                        +-> local ---------------------------------------> END
                        +-> retrieve -> generate -+-> validate ----------> END
                        +-------------> generate -+-> fallback ----------> END
@@ -8,14 +9,15 @@
                                          +-tools-+   (at most once, Claude only)
 
 * ``classify`` is local: the honesty answer («¿eres un bot?») and model-off turns
-  never reach the provider; a game question goes to ``retrieve``, small talk does not.
+  never reach the provider, and neither does a price question (``easter_eggs.py``); a game question goes to ``retrieve``, small talk does not.
 * ``retrieve`` adds at most ``top_k`` knowledge chunks and never fails the turn.
 * ``generate`` calls the provider through ``ProviderChatModel``; a ``ProviderError``
   (spend refusal, timeout, 4xx/5xx after retries) routes to ``fallback``.
 * ``tools`` runs the read-only lookups the model asked for (``tools.py``) and goes back
   to ``generate``, which must then answer: one round, two completions at most.
 * ``validate`` parses the closed ``{"say","do"}`` JSON and applies the same
-  sanitize -> output filter -> length cap as every other line.
+  sanitize -> output filter -> length cap as every other line. A price, time or number
+  that was in none of the data the model got becomes a local «no lo se» (``grounding.py``).
 
 What stays outside, on purpose: the reply gate and the room queue (the director
 decides *whether* and *who* answers before a graph runs, and owns typing delays and
@@ -34,12 +36,13 @@ from langchain_core.messages import ToolMessage, convert_to_messages
 from langgraph.graph import END, START, StateGraph
 
 from . import metrics as metrics_mod
-from . import text
+from . import easter_eggs, grounding, text
 from . import tools as tools_mod
 from .provider import ProviderError, SimulatedProvider
 from .retrieval import ROUTE_KNOWLEDGE
 
 ROUTE_AI = 'ai_question'
+ROUTE_PRICE = 'price_joke'
 ROUTE_LOCAL = 'local'
 ROUTE_CHAT = 'chat'
 ROUTE_FALLBACK = 'fallback'
@@ -57,6 +60,7 @@ class ReplyState(TypedDict, total=False):
     documents: list
     transcript: list  # LangChain messages of a turn that used tools
     offered: tuple    # names of the tools offered in the first round
+    evidence: str     # everything the model was given except the fixed rules
     raw: Optional[str]
     error: Optional[str]
     answer: Any  # brain.Answer
@@ -75,6 +79,8 @@ async def classify(state, config):
     brain = _brain(config)
     if asks_about_ai(state['message']) and not state.get('greeting'):
         route = ROUTE_AI
+    elif easter_eggs.asks_price(state['message']) and not state.get('greeting'):
+        route = ROUTE_PRICE
     elif not state.get('model', True):
         route = ROUTE_LOCAL
     elif (brain.retriever is not None and not state.get('greeting')
@@ -95,6 +101,11 @@ async def ai_answer(state, config):
         phrase = ('Yes, I am an AI playing with you.' if english
                   else 'Si, soy una IA que juega contigo en la isla.')
     return {'answer': await brain.safe(phrase)}
+
+
+async def price_joke(state, config):
+    brain = _brain(config)
+    return {'answer': await brain.safe(easter_eggs.price_line(state['message'], brain.rng, state.get('heard', ())))}
 
 
 async def local(state, config):
@@ -131,7 +142,10 @@ async def generate(state, config):
         if transcript:
             return {'raw': None, 'error': 'empty'}  # it had to answer and asked again
         return {'raw': None, 'error': None, 'offered': offered, 'transcript': [*messages, result]}
-    return {'raw': result.content, 'error': None}
+    # Rules carry their own numbers (54 characters, 8 words); they are not facts.
+    evidence = '\n'.join(str(message.content) for message in messages[1:]).replace(
+        f'"max_caracteres": {brain.maximum}', '')
+    return {'raw': result.content, 'error': None, 'evidence': evidence}
 
 
 def after_generate(state):
@@ -158,6 +172,9 @@ async def validate(state, config):
         # Simulated mode never publishes canned provider text as if a model wrote it.
         return {'answer': await brain.safe(brain.local_line(state.get('greeting', False)))}
     say, action = parse_reply(state['raw'], allow_travel=brain.session.travel is not None)
+    if grounding.unsupported_number(say, state.get('evidence', '')):
+        await brain.session.metrics.output_filtered('unsupported_number')
+        return {'answer': await brain.safe(grounding.unknown_line(state['message'], brain.rng))}
     return {'answer': await brain.safe(say, action, 'llm')}
 
 
@@ -170,18 +187,18 @@ async def fallback(state, config):
 
 def build():
     graph = StateGraph(ReplyState)
-    for name, node in (('classify', classify), ('ai_answer', ai_answer), ('local', local),
+    for name, node in (('classify', classify), ('ai_answer', ai_answer), ('price_joke', price_joke), ('local', local),
                        ('retrieve', retrieve), ('generate', generate), ('tools', run_tools), ('validate', validate),
                        ('fallback', fallback)):
         graph.add_node(name, node)
     graph.add_edge(START, 'classify')
     graph.add_conditional_edges('classify', lambda state: state['route'], {
-        ROUTE_AI: 'ai_answer', ROUTE_LOCAL: 'local', ROUTE_KNOWLEDGE: 'retrieve', ROUTE_CHAT: 'generate'})
+        ROUTE_AI: 'ai_answer', ROUTE_PRICE: 'price_joke', ROUTE_LOCAL: 'local', ROUTE_KNOWLEDGE: 'retrieve', ROUTE_CHAT: 'generate'})
     graph.add_edge('retrieve', 'generate')
     graph.add_conditional_edges('generate', after_generate, {
         'validate': 'validate', 'tools': 'tools', ROUTE_FALLBACK: 'fallback'})
     graph.add_edge('tools', 'generate')
-    for name in ('ai_answer', 'local', 'validate', 'fallback'):
+    for name in ('ai_answer', 'price_joke', 'local', 'validate', 'fallback'):
         graph.add_edge(name, END)
     return graph.compile()
 

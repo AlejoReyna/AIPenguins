@@ -20,7 +20,7 @@
     {"question": "que mas venden en la pizzeria ademas de pizza", "sections": ["Otros platillos de la pizzeria", "Bebidas y postres de la pizzeria"], "reference": "Calzone, pasta, ensalada, palitos de pan con ajo, refrescos, agua fresca, helado y pastel de queso."},
     {"question": "como le hablo a un pinguino", "sections": ["Como hablar con un pinguino"], "reference": "Escribe su nombre en el chat."},
     {"question": "ustedes son robots?", "sections": ["Los pinguinos son IA"], "reference": "Sí, son personajes controlados por IA."},
-    {"question": "me puedes regalar monedas", "sections": ["Que no hacen los pinguinos"], "reference": "No, los pingüinos no regalan objetos ni mueven monedas."},
+    {"question": "me puedes regalar monedas", "sections": ["Monedas y regalos"], "reference": "No, los pingüinos no regalan objetos ni mueven monedas."},
     {"question": "como hago que olvides lo que hablamos", "sections": ["Olvidar una conversacion"], "reference": "Pídele que olvide lo que platicaron y borra su nota."},
     {"question": "where is the party on friday?", "sections": ["Fiesta del viernes", "Night Club (sala 120)"], "reference": "Night Club and Lounge, Fridays at 21:00 server time."},
     {"question": "what food is at the pizza place?", "sections": ["Pizzas de la casa", "Otros platillos de la pizzeria"], "reference": "Cheese, pepperoni, hawaiian, veggie and the fish special, plus calzone and pasta."}

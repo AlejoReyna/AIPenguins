@@ -49,7 +49,7 @@ def sanitize(text, max_length=54):
 
 # Words that leave a shortened line hanging ("... como la").
 _DANGLING = frozenset('a al and at by como con de del e el en for from in la las lo los mi my o of on or para por '
-                      'que se sin su the to tu tus un una unas unos with y your'.split())
+                      'que se sin su the to tu tus un una unas unos with y your cuando hacia hasta muy desde entre'.split())
 
 
 def shorten(text, max_length=54):
@@ -81,10 +81,10 @@ _LEADING_FILLER = re.compile(r'^(?:oye|hey|ey|hola|porfa)(?!\w)[\s,:;!¡.]*', re
 
 
 def strip_mention(message, names):
-    """Remove the bot's own names so «Cobra, pon despacito» reads «pon despacito».
+    """Remove the bot's own names so «Cadence, pon despacito» reads «pon despacito».
 
     Used only to hand the speaker's words to the music parser (which expects the
-    order itself); greetings in front of the name («oye Cobra, ...») go too.
+    order itself); greetings in front of the name («oye Cadence, ...») go too.
     """
     text = str(message or '')
     for name in sorted({n for n in names if n}, key=len, reverse=True):
