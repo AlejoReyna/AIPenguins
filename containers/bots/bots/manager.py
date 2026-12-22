@@ -55,6 +55,8 @@ class BotManager:
             self.music = None
         if self.music is not None:
             logger.info('music orders enabled for bots with music=true')
+        if config.tools_enabled:
+            logger.info('read-only lookups enabled for penguin replies')
         self.sessions = []
         nicknames = [bot.nickname for bot in config.bots]
         for position, bot in enumerate(config.bots):
@@ -69,6 +71,7 @@ class BotManager:
             # Peer knowledge prevents bot-to-bot echoes and unbounded threads.
             session.behavior.peer_bot_names = frozenset(
                 name for other, name in enumerate(nicknames) if other != position)
+            session.tools_enabled = config.tools_enabled
             self.sessions.append(session)
         for session in self.sessions:
             session.peer_bot_ids = lambda own=session: {

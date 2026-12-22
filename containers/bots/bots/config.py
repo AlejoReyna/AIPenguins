@@ -432,7 +432,9 @@ class BotConfig:
 class Config:
     def __init__(self, server, provider, policy, behavior, bots, metrics_port,
                  service=None, catalog=None, output_filter=None, cast_unmatched=(),
-                 dialogue=None, life=None, recall=None, dialog_log=None, rag=None):
+                 dialogue=None, life=None, recall=None, dialog_log=None, rag=None,
+                 tools_enabled=False):
+        self.tools_enabled = tools_enabled
         self.server = server
         self.provider = provider
         self.policy = policy
@@ -903,9 +905,16 @@ def build_config(document, env=None):
     if behavior.burst_chance > 1 or behavior.afk_chance > 1:
         raise ConfigError('behavior: burst_chance and afk_chance are probabilities (<= 1)')
 
+    tools_flag = str(env.get('BOTS_TOOLS_ENABLED', 'false')).lower()
+    if tools_flag not in ('true', 'false'):
+        raise ConfigError('BOTS_TOOLS_ENABLED must be true or false')
+    tools_enabled = tools_flag == 'true'
+    if tools_enabled and provider.name != 'anthropic':
+        raise ConfigError('BOTS_TOOLS_ENABLED needs BOTS_PROVIDER=anthropic')
+
     metrics_port = int(env.get('BOTS_METRICS_PORT', METRICS_PORT_DEFAULT))
     return Config(server=server, provider=provider, policy=policy,
                   behavior=behavior, bots=bots, metrics_port=metrics_port,
                   service=service, catalog=catalog, output_filter=output_filter,
                   cast_unmatched=sorted(set(cards) - matched), dialogue=dialogue,
-                  life=life, recall=recall, dialog_log=dialog_log, rag=rag)
+                  life=life, recall=recall, dialog_log=dialog_log, rag=rag, tools_enabled=tools_enabled)

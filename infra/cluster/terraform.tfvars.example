@@ -35,6 +35,7 @@ world_capacity = "60"
 # bots_max_concurrent        = 4
 # Claude Haiku instead of Kimi: create Secret anthropic-api first (scripts/set-provider-key.py).
 # bots_provider                = "anthropic"
+# bots_tools_enabled           = true # read-only lookups, Claude only
 # bots_max_requests_per_minute = 60
 # bots_max_requests_per_day    = 0 # only the USD caps apply
 # bots_conversation_cooldown   = 300

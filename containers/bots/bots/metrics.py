@@ -35,6 +35,7 @@ OUTPUT_FILTERED = 'bots_output_filtered_total'
 RAG_RETRIEVALS = 'bots_rag_retrievals_total'
 RAG_SECONDS = 'bots_rag_retrieval_seconds_total'
 GRAPH_ROUTES = 'bots_reply_graph_routes_total'
+TOOL_CALLS = 'bots_tool_calls_total'
 BOTS_IN_ROOM = 'bots_in_room'
 BOTS_PLANNED = 'bots_planned'
 BOTS_OVERLAPPING = 'bots_overlapping_pairs'
@@ -85,6 +86,7 @@ HELP_TEXTS = {
     OUTPUT_FILTERED: 'Model replies replaced by a local line, by bounded filter reason',
     RAG_RETRIEVALS: 'Knowledge retrievals by result (hit, miss, error, timeout, disabled)',
     RAG_SECONDS: 'Seconds spent in knowledge retrieval; divide by the retrievals count for the mean',
+    TOOL_CALLS: 'Read-only lookups the model asked for, by tool and result (ok, empty, invalid, denied)',
     GRAPH_ROUTES: 'Reply-graph paths taken, by route (knowledge, chat, ai_question, local, fallback)',
     BOTS_IN_ROOM: 'Bot sessions currently inside each room',
     BOTS_PLANNED: 'Bot sessions whose home is each room',
@@ -113,7 +115,7 @@ _STANDARD_SERIES = (
     (PROVIDER_PROMPT_TOKENS, 'counter'), (PROVIDER_COMPLETION_TOKENS, 'counter'),
     (BOTS_REPLIES, 'counter'), (SPEND_MICROS, 'counter'), (SPEND_RATIO, 'gauge'),
     (SPEND_DENIED, 'counter'), (SPEND_LEDGER_OK, 'gauge'), (OUTPUT_FILTERED, 'counter'),
-    (RAG_RETRIEVALS, 'counter'), (RAG_SECONDS, 'counter'), (GRAPH_ROUTES, 'counter'),
+    (RAG_RETRIEVALS, 'counter'), (RAG_SECONDS, 'counter'), (GRAPH_ROUTES, 'counter'), (TOOL_CALLS, 'counter'),
     (BOTS_IN_ROOM, 'gauge'), (BOTS_PLANNED, 'gauge'), (BOTS_OVERLAPPING, 'gauge'),
     (BOTS_TRAVEL, 'counter'),
     (TRAVEL_DENIED, 'counter'),

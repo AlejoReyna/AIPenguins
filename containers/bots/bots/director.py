@@ -470,6 +470,19 @@ class Director:
             return f'{target.bot.nickname} esta en {_ROOM_NAMES[location]}.'
         return f'Ahora no se donde esta {target.bot.nickname}.'
 
+    def locate(self, speaker, name):
+        """What ``speaker`` may say about where another penguin is, or None if nobody matches.
+
+        Only the cast is searched, so a human player can never be located this way.
+        """
+        target = next((s for s in self.sessions if s is not speaker
+                       and text.mentions(text.fold(name), s.bot.mention_names)), None)
+        if target is None:
+            return None
+        location = self.world.room_of(target.player_id) if target.player_id is not None else None
+        known = self.knows(speaker, target, speaker.room_id) and location in _ROOM_NAMES
+        return {'pinguino': target.bot.nickname, 'sala': _ROOM_NAMES[location] if known else 'no lo sabes'}
+
     def member_added(self, room, player_id):
         if (self._closed or not self.hears(room) or not self.is_human(room, player_id)
                 or room in self.staged_rooms):

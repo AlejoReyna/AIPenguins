@@ -50,6 +50,16 @@ variable "bots_provider" {
   }
 }
 
+variable "bots_tools_enabled" {
+  description = "Let the penguins use read-only lookups (knowledge, where another penguin is)."
+  type        = bool
+  default     = false
+  validation {
+    condition     = !var.bots_tools_enabled || var.bots_provider == "anthropic"
+    error_message = "The lookups need bots_provider = anthropic."
+  }
+}
+
 variable "bots_anthropic_secret" {
   type    = string
   default = "anthropic-api"
@@ -190,6 +200,7 @@ resource "kubernetes_deployment_v1" "bots" {
               var.bots_max_requests_per_day == null ? {} : { BOTS_MAX_REQUESTS_PER_DAY = tostring(var.bots_max_requests_per_day) },
               var.bots_conversation_cooldown == null ? {} : { BOTS_CONVERSATION_COOLDOWN = tostring(var.bots_conversation_cooldown) },
               var.bots_provider == "moonshot" ? {} : { BOTS_PROVIDER = var.bots_provider },
+              var.bots_tools_enabled ? { BOTS_TOOLS_ENABLED = "true" } : {},
               var.bots_max_concurrent == null ? {} : { BOTS_MAX_CONCURRENT = tostring(var.bots_max_concurrent) },
               var.bots_blocklist_config_map == null ? {} : { BOTS_BLOCKLIST_FILE = "/etc/bots-filter/blocklist.txt" },
               local.x402_bridge ? { BOTS_X402_BRIDGE_PORT = "9103" } : {},

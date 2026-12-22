@@ -87,10 +87,10 @@ class ReplyGraphTests(unittest.IsolatedAsyncioTestCase):
     async def test_topology(self):
         graph = reply_graph.REPLY_GRAPH.get_graph()
         self.assertEqual(set(graph.nodes) - {'__start__', '__end__'},
-                         {'classify', 'ai_answer', 'local', 'retrieve', 'generate', 'validate', 'fallback'})
+                         {'classify', 'ai_answer', 'local', 'retrieve', 'generate', 'tools', 'validate', 'fallback'})
         edges = {(e.source, e.target) for e in graph.edges}
         for edge in (('__start__', 'classify'), ('classify', 'retrieve'), ('retrieve', 'generate'),
-                     ('generate', 'validate'), ('generate', 'fallback'), ('validate', '__end__')):
+                     ('generate', 'validate'), ('generate', 'fallback'), ('generate', 'tools'), ('tools', 'generate'), ('validate', '__end__')):
             self.assertIn(edge, edges)
 
     async def test_game_question_retrieves_and_sends_knowledge_as_data(self):

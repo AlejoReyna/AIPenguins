@@ -18,6 +18,8 @@ flowchart LR
     C -->|small talk| Gen[generate]
     R --> Gen
     Gen -->|ok| V[validate]
+    Gen -->|asks for a lookup| T[tools]
+    T -->|once| Gen
     Gen -->|ProviderError| F[fallback]
   end
   Gen --> K["ProviderChatModel (BaseChatModel)"] --> P["Provider client: spend ledger, retries, semaphore, metrics"]
@@ -33,8 +35,9 @@ flowchart LR
 | Query embeddings | `containers/bots/embedder/` | fastembed (ONNX Runtime) running `paraphrase-multilingual-MiniLM-L12-v2` (384 dims). Loopback-only HTTP sidecar. The model is baked into the image and makes no egress. |
 | Vector store | `vectorstore.py` | Both stores are LangChain `VectorStore`s. `IndexVectorStore` is an exact cosine search in RAM. `PgVectorStore` uses pgvector over async psycopg, opens one connection lazily and reconnects once. |
 | Router | `retrieval.route` | Local regex plus section vocabulary. No model call decides whether to retrieve. |
-| Graph | `reply_graph.py` | `StateGraph` with 7 nodes, compiled once and shared by all bots. The bot's `Brain` travels in `config["configurable"]`. |
-| Chat model | `chat_model.py` | `ProviderChatModel(BaseChatModel)` wraps the existing provider. `bind_tools` is refused. |
+| Graph | `reply_graph.py` | `StateGraph` with 8 nodes, compiled once and shared by all bots. The bot's `Brain` travels in `config["configurable"]`. |
+| Chat model | `chat_model.py` | `ProviderChatModel(BaseChatModel)` wraps the existing provider. `bind_tools` works only on Claude. |
+| Tools | `tools.py` | Two read-only lookups, off by default. See [Tools](#tools). |
 | Evals | `evals/` | Free retrieval + router eval by category (v2 datasets). DeepEval + GEval generation eval, spend-gated, cross-provider judge. |
 
 ## Decisions, against the original plan
@@ -45,14 +48,32 @@ flowchart LR
 - **`langchain-postgres` is not used.** It adds SQLAlchemy and NumPy (+118 MB on disk, +40 MB RSS). A ~100-line `VectorStore` over psycopg covers search and sync.
 - **The reply gate and publishing stay in the director, outside the graph.** The director already decides whether and who answers (`ReplyGate`, room queue, attention) and owns typing delays. Doing that again inside the graph would gate twice.
 - **Memory stays in `ConversationMemory`; there is no LangGraph checkpointer.** The 8-turn, 10-minute, per-speaker limits and `recall` already exist. `MemorySaver` keyed by `thread_id` would keep every thread forever unless those limits were re-implemented.
-- **There are no tools, read-only ones included.** This keeps the project's safety principle. Plan step 4 was skipped.
+- **Tools were left out at first and added later, read-only and opt-in.** The model still cannot act on the game. See [Tools](#tools).
 - **The reply limit is 54 characters, not 48.** That is what `GLOBAL_RULES` and the output filter enforce today.
 - **The embedder listens on port 9104.** The x402 bridge already listens on 9103 inside the bots pod.
+
+## Tools
+
+Off by default (`BOTS_TOOLS_ENABLED`, `bots_tools_enabled`), and only with Claude Haiku 5.5.
+
+| Tool | Returns | Offered when |
+|---|---|---|
+| `buscar_conocimiento` | Knowledge chunks from the same retriever | RAG is on and the router did not already retrieve |
+| `ubicar_pinguino` | The room of another penguin, if this character knows it | Always, in replies to a person |
+
+- **The router stays first.** It is free and catches most game questions in one completion. The
+  tool covers what it misses, so only those replies cost a second completion.
+- **One round.** The second completion sends `tool_choice: none`, so a reply costs two at most.
+  Up to two lookups run per round. Both completions go through the spend ledger.
+- **No human can be located.** `ubicar_pinguino` searches the cast only, and follows the same
+  "who knows whom" rule as the local answer.
+- **Not everywhere.** Greetings, scenes, event scripts and paid x402 questions never get tools.
+- `bots_tool_calls_total{tool,result}` counts them.
 
 ## Safety
 
 - Retrieved chunks enter the prompt as a `CONOCIMIENTO (datos …)` system block, the same way as the card and the situation. Every reply still goes through `parse_reply` and then `Brain.safe`: sanitize, output filter (links, domains, emails, digits) and the length cap.
-- The model still receives no tools and its output decides nothing beyond `{"say","do"}`.
+- The model can only ask for the read-only lookups in [Tools](#tools), when they are on, and its output decides nothing beyond `{"say","do"}`.
 - The embedder binds 127.0.0.1, holds no secret and makes no outbound connection. The bots reject vectors from a different model file, using the SHA-256 in every response.
 - `rag-postgres` accepts only the bots pod. It is excluded from `game-ingress`, has no egress, and the bots log in as a role that can only use its own two tables. The DSN comes from a Secret and `repr` hides it.
 - LangSmith ships inside `langchain-core`. Tracing is set off in the image, and the egress policy blocks it anyway.

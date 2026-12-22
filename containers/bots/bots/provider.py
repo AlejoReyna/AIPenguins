@@ -1,9 +1,9 @@
 """Dialogue providers: Claude, Moonshot/Kimi or a local simulated fallback.
 
-The model only writes short chat text. It receives a plain list of messages,
-gets no tool definitions and can never execute anything in the game, the
-cluster or the database: the only move from a reply is publishing it after
-sanitization. HTTP uses a bounded async transport: cancellation closes its socket
+The model only writes short chat text and can never execute anything in the game,
+the cluster or the database: the only move from a reply is publishing it after
+sanitization. ``ClaudeClient.converse`` can also offer the read-only lookups of
+``tools.py``; this module never runs them. HTTP uses a bounded async transport: cancellation closes its socket
 without blocking the packet reader or leaving worker threads in flight.
 
 ``HttpProvider`` owns what both paid APIs share (spend reservation, bounded
@@ -25,6 +25,7 @@ Kimi (``MoonshotClient``), checked against the published Kimi OpenAPI:
 """
 import asyncio
 from collections import deque
+from dataclasses import dataclass
 import json
 import random
 from .http_client import post_json
@@ -35,6 +36,12 @@ from . import spend as spend_mod
 RETRIABLE_KINDS = frozenset({'http_429', 'http_5xx', 'network'})
 # Refusals made locally by the spend ledger: nothing was sent to the provider.
 LOCAL_KINDS = frozenset({'budget', 'budget_state'})
+
+
+@dataclass(frozen=True)
+class ToolUse:
+    """The model asked for lookups instead of answering. ``calls``: ({id, name, args}, ...)."""
+    calls: tuple
 
 
 class ProviderError(Exception):
@@ -61,6 +68,7 @@ class HttpProvider:
     name = ''
     label = ''
     path = ''
+    supports_tools = False
 
     def __init__(self, base_url, api_key, model,
                  max_completion_tokens=120, timeout=30.0, retries=2,
@@ -82,7 +90,7 @@ class HttpProvider:
         # spend.SpendLedger: every attempt reserves a cost first (None in unit tests).
         self.ledger = ledger
 
-    def _payload(self, messages, max_completion_tokens=None):
+    def _payload(self, messages, max_completion_tokens=None, **options):
         raise NotImplementedError
 
     def _credentials(self):
@@ -93,12 +101,14 @@ class HttpProvider:
         """(reply text, normalized usage) from a decoded 200 body, or ProviderError."""
         raise NotImplementedError
 
-    async def _reserve(self, messages, priority, max_completion_tokens=None):
+    async def _reserve(self, messages, priority, max_completion_tokens=None, tools=()):
         """Hold the estimated cost of one attempt, or raise a ``budget*`` ProviderError."""
         if self.ledger is None:
             return None
         try:
-            estimate = self.ledger.estimate_micros(messages, self.max_completion_tokens if max_completion_tokens is None else max_completion_tokens)
+            # Tool definitions are billed as input too.
+            sized = [*messages, *({'content': json.dumps(tool)} for tool in tools)]
+            estimate = self.ledger.estimate_micros(sized, self.max_completion_tokens if max_completion_tokens is None else max_completion_tokens)
             return self.ledger.reserve(priority, estimate)
         except spend_mod.SpendDenied as denied:
             kind = 'budget_state' if denied.reason == 'state' else 'budget'
@@ -109,7 +119,7 @@ class HttpProvider:
         except (OSError, TypeError, ValueError):
             raise ProviderError('budget_state', 'budget ledger unavailable') from None
 
-    async def _request(self, messages, priority, max_completion_tokens=None):
+    async def _request(self, messages, priority, max_completion_tokens=None, **options):
         attempt = 0
         while True:
             attempt += 1
@@ -118,11 +128,11 @@ class HttpProvider:
             usage = None
             try:
                 # A retry is a new request: it reserves (and may be refused) again.
-                reservation = await self._reserve(messages, priority, max_completion_tokens)
+                reservation = await self._reserve(messages, priority, max_completion_tokens, options.get('tools', ()))
                 authorization, headers = self._credentials()
                 status, body = await asyncio.wait_for(
                     post_json(self.base_url + self.path, authorization,
-                              json.dumps(self._payload(messages, max_completion_tokens), ensure_ascii=True).encode(),
+                              json.dumps(self._payload(messages, max_completion_tokens, **options), ensure_ascii=True).encode(),
                               headers=headers),
                     timeout=self.timeout)
                 if status != 200:
@@ -169,12 +179,15 @@ class HttpProvider:
         ``priority`` is the spend class (P0 a human addressed the bot, P1 a model
         greeting, P2 bot-to-bot chatter); lower classes are switched off first.
         """
+        return await self._complete(messages, priority, max_completion_tokens)
+
+    async def _complete(self, messages, priority, max_completion_tokens, **options):
         if priority not in spend_mod.PRIORITIES:
             raise ValueError(f'unknown spend priority {priority!r}')
         if max_completion_tokens is not None and (type(max_completion_tokens) is not int or not 16 <= max_completion_tokens <= 2048):
             raise ValueError('event completion limit must be an integer from 16 to 2048')
         async with self.semaphore:
-            reply, usage = await self._request(messages, priority, max_completion_tokens)
+            reply, usage = await self._request(messages, priority, max_completion_tokens, **options)
         if self.metrics and usage:
             def count(key):
                 try:
@@ -232,7 +245,9 @@ class ClaudeClient(HttpProvider):
     name = 'anthropic'
     label = 'Anthropic'
     path = '/messages'
+    supports_tools = True
     API_VERSION = '2023-06-01'
+    TOOL_TOKENS = 256  # a call plus its arguments needs more room than one chat line
 
     def __init__(self, base_url, api_key, model='claude-haiku-5-5', **settings):
         super().__init__(base_url, api_key, model, **settings)
@@ -240,7 +255,17 @@ class ClaudeClient(HttpProvider):
     def _credentials(self):
         return None, {'x-api-key': self.api_key, 'anthropic-version': self.API_VERSION}
 
-    def _payload(self, messages, max_completion_tokens=None):
+    async def converse(self, messages, tools, priority=spend_mod.P0, answer_now=False):
+        """Like ``complete``, but the reply may be a :class:`ToolUse`.
+
+        ``answer_now`` keeps the definitions (the history refers to them) and forbids
+        another call, so a reply costs two completions at most.
+        """
+        return await self._complete(
+            messages, priority, None if answer_now else max(self.max_completion_tokens, self.TOOL_TOKENS),
+            tools=tuple(tools), answer_now=answer_now)
+
+    def _payload(self, messages, max_completion_tokens=None, tools=(), answer_now=False):
         system, turns = [], []
         for item in messages:
             if item['role'] == 'system':
@@ -254,6 +279,9 @@ class ClaudeClient(HttpProvider):
         }
         if system:
             payload['system'] = system
+        if tools:
+            payload['tools'] = list(tools)
+            payload['tool_choice'] = {'type': 'none' if answer_now else 'auto'}
         if self.thinking in ('enabled', 'disabled'):
             payload['thinking'] = {'type': 'adaptive' if self.thinking == 'enabled' else 'disabled'}
         return payload
@@ -264,11 +292,19 @@ class ClaudeClient(HttpProvider):
         blocks = document.get('content')
         if not isinstance(blocks, list):
             raise ProviderError('empty', 'missing content')
+        usage = self._usage(document.get('usage'))
+        if document.get('stop_reason') == 'tool_use':
+            calls = tuple({'id': block['id'], 'name': str(block.get('name')), 'args': block.get('input') or {}}
+                          for block in blocks if isinstance(block, dict) and block.get('type') == 'tool_use'
+                          and isinstance(block.get('id'), str))
+            if not calls:
+                raise ProviderError('empty', 'tool use without a call')
+            return ToolUse(calls), usage
         reply = ''.join(block['text'] for block in blocks if isinstance(block, dict)
                         and block.get('type') == 'text' and isinstance(block.get('text'), str))
         if not reply.strip():
             raise ProviderError('empty', 'missing content')
-        return _strip_fence(reply), self._usage(document.get('usage'))
+        return _strip_fence(reply), usage
 
     @staticmethod
     def _usage(usage):
