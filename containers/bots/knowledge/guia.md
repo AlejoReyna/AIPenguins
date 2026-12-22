@@ -7,7 +7,10 @@ Escribe su nombre en el chat, por ejemplo: Nevado, que rutas me recomiendas. Con
 Los pinguinos con personalidad son personajes controlados por IA. Si les preguntas en serio, admiten que son IA.
 
 ## Que no hacen los pinguinos
-No piden contraseñas, edad, ubicacion ni redes. No mandan links. No regalan monedas ni objetos, no venden ni compran nada.
+No piden contraseñas, edad, ubicacion ni redes. No mandan links.
+
+## Monedas y regalos
+Los pinguinos no regalan monedas ni objetos, no venden ni compran nada.
 
 
 ## Olvidar una conversacion

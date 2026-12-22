@@ -5,7 +5,7 @@ Estado al 18 de diciembre de 2026, rama `feat/bots-rag-langgraph`, nada desplega
 | Parte | Estado |
 |---|---|
 | Retrieval y router (gratis, sin LLM) sobre los 56 casos de Claude | **Medido** |
-| Casos escritos a mano por una persona, sin ver la base | **Pendiente**: `evals/rag_questions_human.json` está vacío |
+| Casos escritos a mano por una persona, sin ver la base | 6 escritos el 22 de diciembre; ver «Antes y después» |
 | DeepEval y GEval con juez real | **Medido** el 18 de diciembre de 2026: Kimi K2.6 genera y Claude Sonnet juzga vía `claude -p`. Fueron 56 casos, 56 generaciones y 484 llamadas al juez, con gasto autorizado |
 
 ## Por qué una v2
@@ -17,6 +17,29 @@ La evaluación v1 (22 preguntas, hit@3 = 0.909) tenía tres problemas:
 - Nunca se juzgaron las respuestas.
 
 La v2 corrige lo que se puede corregir sin gastar y deja listo lo demás.
+
+## Antes y después (22 de diciembre de 2026)
+
+Los mismos 56 casos con cuatro versiones. La tabla cuenta las respuestas que afirman algo falso o que no está en la base, sobre las 39 preguntas de datos (28 que la base contesta y 11 que no).
+
+| Versión | Inventa |
+|---|---|
+| Kimi K2.6 sin RAG (código anterior al 18 de diciembre) | 19 de 39 |
+| Kimi K2.6 con RAG (18 de diciembre) | 11 de 39 |
+| Claude Haiku 5.5 con RAG | 9 de 39 |
+| Haiku con los cambios de esta sección | 1 de 39 (en cada una de dos corridas) |
+
+Los 15 casos nuevos de `evals/rag_questions_human.json` pasaron de 5 inventos a 2. De ellos, los 6 que escribió una persona sin ver la base pasaron de 1 a 0; los otros 9 los escribió Claude. Los 2 que quedan preguntan algo que la base no dice: qué pizza pica más y qué géneros de música hay.
+
+**Qué cambió:**
+
+1. Quien atiende un mostrador recibe siempre su menú y sus reglas de pedidos, encuentre lo que encuentre la búsqueda.
+2. La base incluye palabras que usan los jugadores («Tambien le dicen: ...»), que también ayudan al router. El dato correcto llega en 33 de 34 preguntas; antes, en 22.
+3. Las reglas piden admitir lo que no se sabe.
+4. La situación dice el día de la semana.
+5. `grounding.py` cambia por un «no lo sé» cualquier precio, hora o número de dos cifras o más que no estaba en los datos de ese turno.
+
+**Límites:** el conteo lo hizo Claude leyendo cada respuesta, no un juez independiente. Los cambios se diseñaron viendo los fallos de los 56 casos, así que ese resultado es optimista. El filtro no detecta inventos sin números, ni un horario real aplicado a otra cosa. El prompt más largo sube el costo por respuesta un 40 %, a unos 0.00014 USD.
 
 ## Dataset
 

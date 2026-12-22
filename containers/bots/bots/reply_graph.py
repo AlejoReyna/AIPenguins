@@ -15,7 +15,8 @@
 * ``tools`` runs the read-only lookups the model asked for (``tools.py``) and goes back
   to ``generate``, which must then answer: one round, two completions at most.
 * ``validate`` parses the closed ``{"say","do"}`` JSON and applies the same
-  sanitize -> output filter -> length cap as every other line.
+  sanitize -> output filter -> length cap as every other line. A price, time or number
+  that was in none of the data the model got becomes a local «no lo se» (``grounding.py``).
 
 What stays outside, on purpose: the reply gate and the room queue (the director
 decides *whether* and *who* answers before a graph runs, and owns typing delays and
@@ -34,7 +35,7 @@ from langchain_core.messages import ToolMessage, convert_to_messages
 from langgraph.graph import END, START, StateGraph
 
 from . import metrics as metrics_mod
-from . import text
+from . import grounding, text
 from . import tools as tools_mod
 from .provider import ProviderError, SimulatedProvider
 from .retrieval import ROUTE_KNOWLEDGE
@@ -57,6 +58,7 @@ class ReplyState(TypedDict, total=False):
     documents: list
     transcript: list  # LangChain messages of a turn that used tools
     offered: tuple    # names of the tools offered in the first round
+    evidence: str     # everything the model was given except the fixed rules
     raw: Optional[str]
     error: Optional[str]
     answer: Any  # brain.Answer
@@ -131,7 +133,10 @@ async def generate(state, config):
         if transcript:
             return {'raw': None, 'error': 'empty'}  # it had to answer and asked again
         return {'raw': None, 'error': None, 'offered': offered, 'transcript': [*messages, result]}
-    return {'raw': result.content, 'error': None}
+    # Rules carry their own numbers (54 characters, 8 words); they are not facts.
+    evidence = '\n'.join(str(message.content) for message in messages[1:]).replace(
+        f'"max_caracteres": {brain.maximum}', '')
+    return {'raw': result.content, 'error': None, 'evidence': evidence}
 
 
 def after_generate(state):
@@ -158,6 +163,9 @@ async def validate(state, config):
         # Simulated mode never publishes canned provider text as if a model wrote it.
         return {'answer': await brain.safe(brain.local_line(state.get('greeting', False)))}
     say, action = parse_reply(state['raw'], allow_travel=brain.session.travel is not None)
+    if grounding.unsupported_number(say, state.get('evidence', '')):
+        await brain.session.metrics.output_filtered('unsupported_number')
+        return {'answer': await brain.safe(grounding.unknown_line(state['message'], brain.rng))}
     return {'answer': await brain.safe(say, action, 'llm')}
 
 

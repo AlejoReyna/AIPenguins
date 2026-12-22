@@ -11,6 +11,8 @@ import logging
 import re
 import time
 
+from langchain_core.documents import Document
+
 from . import metrics as metrics_mod
 from . import orders, text
 
@@ -21,7 +23,7 @@ ROUTE_CHAT = 'chat'
 
 # Folded text (lowercase, no accents). Topic words that only appear in game questions.
 _TOPICS = (r'sala|salas|cuarto|lugar|donde|adonde|como llego|como voy|como se llega|mapa'
-           r'|evento|eventos|fiesta|teatro|funcion|carrera|trineo|dojo|ninja|horarios?|hora|cuando|hoy'
+           r'|evento|eventos|fiesta|teatro|funcion|carrera|trineo|dojo|ninja|horarios?|horas?|cuando|hoy'
            r'|menu|carta|comida|comer|bebida|tomar|pizza|pizzeria|cafe|cafeteria|postre|pedir|pedido|venden|sirven'
            r'|muelle|plaza|mall|centro|pista|hielo|fuertes|disco|discoteca|lounge|libros|biblioteca|puffle|mascota'
            r'|como (?:juego|se juega|hablo|funciona)|reglas|ayuda|que hay|que se hace|que puedo hacer'
@@ -29,7 +31,13 @@ _TOPICS = (r'sala|salas|cuarto|lugar|donde|adonde|como llego|como voy|como se ll
            r'|where|when|event|party|menu|food|drink|room|how do i|what is there|schedule')
 # Dishes and drinks come from the order detector, so both stay in step.
 _TOPIC_RE = re.compile(r'\b(?:' + _TOPICS + '|' + orders._FOOD + r')\b')
-_QUESTION_RE = re.compile(r'\?|\b(?:que|cual|cuales|donde|cuando|como|quien|hay|what|where|when|how|which)\b')
+_QUESTION_RE = re.compile(r'\?|\b(?:que|cual|cuales|donde|cuando|como|quien|quienes|cuantos?|cuantas?|hay|what|where|when|how|which)\b')
+
+
+# Synonyms players use, written inside a section: «Tambien le dicen: obra, show.»
+_ALSO_RE = re.compile(r'tambien le dicen: ([^.]*)\.')
+# Room of a counter -> corpus file with its menu and how orders work there.
+_POSTS = {110: 'cafe.md', 330: 'pizzeria.md'}
 
 
 def route(message, vocabulary=frozenset()):
@@ -44,23 +52,43 @@ def route(message, vocabulary=frozenset()):
 
 
 def vocabulary_from(index):
-    """Section-title words (room names like «Ski», «Dock», «Rink») widen the router."""
+    """Words of the section titles (room names like «Ski», «Dock», «Rink») and of the corpus's
+    own «Tambien le dicen: ...» synonyms widen the router."""
     words = set()
     for chunk in index.get('chunks', ()):
         words.update(re.findall(r'[a-z0-9]{4,}', text.fold(chunk['section'])))
+        for also in _ALSO_RE.findall(text.fold(chunk.get('text', ''))):
+            words.update(re.findall(r'[a-z0-9]{4,}', also))
     return frozenset(words - {'sala', 'como', 'menu', 'para'})
+
+
+def posts_from(index):
+    """{room: documents} a penguin posted at a counter always gets, whatever the search finds."""
+    posts = {}
+    for room, source in _POSTS.items():
+        found = [Document(page_content=chunk['text'], metadata={'source': source, 'section': chunk['section']})
+                 for chunk in index.get('chunks', ()) if chunk.get('source') == source]
+        if found:
+            posts[room] = tuple(found)
+    return posts
 
 
 class KnowledgeRetriever:
     """Top-k chunks above ``min_score``, or nothing; never raises."""
 
-    def __init__(self, store, top_k=3, min_score=0.35, timeout=1.5, metrics=None, vocabulary=frozenset()):
+    def __init__(self, store, top_k=3, min_score=0.35, timeout=1.5, metrics=None, vocabulary=frozenset(),
+                 posts=None):
         self.store = store
         self.top_k = int(top_k)
         self.min_score = float(min_score)
         self.timeout = float(timeout)
         self.metrics = metrics
         self.vocabulary = frozenset(vocabulary)
+        self.posts = dict(posts or {})
+
+    def post(self, bot):
+        """The menu and order rules of this penguin's own counter, or nothing."""
+        return self.posts.get(bot.room, ())
 
     def route(self, message):
         return route(message, self.vocabulary)

@@ -8,7 +8,7 @@ import logging
 
 from . import knowledge
 from .embeddings import SidecarEmbeddings
-from .retrieval import KnowledgeRetriever, vocabulary_from
+from .retrieval import KnowledgeRetriever, posts_from, vocabulary_from
 from .vectorstore import IndexVectorStore, PgVectorStore, index_summary
 
 logger = logging.getLogger('bots.rag')
@@ -67,6 +67,6 @@ def build(settings, metrics=None):
         store = IndexVectorStore(index, embedding)
     retriever = KnowledgeRetriever(store, top_k=settings.top_k, min_score=settings.min_score,
                                    timeout=settings.timeout_seconds, metrics=metrics,
-                                   vocabulary=vocabulary_from(index))
+                                   vocabulary=vocabulary_from(index), posts=posts_from(index))
     logger.info('knowledge retrieval on: backend=%s %s', settings.backend, index_summary(index))
     return Rag(retriever, store, index)

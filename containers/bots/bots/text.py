@@ -49,7 +49,7 @@ def sanitize(text, max_length=54):
 
 # Words that leave a shortened line hanging ("... como la").
 _DANGLING = frozenset('a al and at by como con de del e el en for from in la las lo los mi my o of on or para por '
-                      'que se sin su the to tu tus un una unas unos with y your'.split())
+                      'que se sin su the to tu tus un una unas unos with y your cuando hacia hasta muy desde entre'.split())
 
 
 def shorten(text, max_length=54):

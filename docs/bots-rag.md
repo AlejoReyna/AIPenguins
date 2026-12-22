@@ -52,6 +52,18 @@ flowchart LR
 - **The reply limit is 54 characters, not 48.** That is what `GLOBAL_RULES` and the output filter enforce today.
 - **The embedder listens on port 9104.** The x402 bridge already listens on 9103 inside the bots pod.
 
+## Grounding
+
+Retrieval alone did not stop inventions, so three things back it up:
+
+- A penguin posted at a counter (rooms 110 and 330) always gets the whole menu file of that counter.
+- The rules tell the model to admit what is not in its data.
+- `grounding.py` runs in `validate`: a price, time or number of two digits or more that appears in none of
+  the data the model got becomes a local "I don't know" line, counted as
+  `bots_output_filtered_total{reason="unsupported_number"}`. It cannot catch inventions without numbers.
+
+Results: [bots-rag-eval.md](bots-rag-eval.md).
+
 ## Tools
 
 Off by default (`BOTS_TOOLS_ENABLED`, `bots_tools_enabled`), and only with Claude Haiku 5.5.

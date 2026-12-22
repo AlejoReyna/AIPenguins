@@ -58,7 +58,7 @@ from bots import knowledge, spend  # noqa: E402
 from bots.chat_model import ProviderChatModel  # noqa: E402
 from bots.embeddings import SidecarEmbeddings  # noqa: E402
 from bots.provider import MoonshotClient  # noqa: E402
-from bots.retrieval import KnowledgeRetriever, vocabulary_from  # noqa: E402
+from bots.retrieval import KnowledgeRetriever, posts_from, vocabulary_from  # noqa: E402
 from bots.vectorstore import IndexVectorStore  # noqa: E402
 
 # Published list prices, USD per 1M tokens (input cache miss, output). Sources in docs/bots-rag-eval.md:
@@ -368,7 +368,8 @@ def main():
     if not items:
         raise SystemExit('no items selected')
     store = IndexVectorStore(index, SidecarEmbeddings(args.embedder_url, index['model_sha256'], index['dim'], timeout=5))
-    retriever = KnowledgeRetriever(store, vocabulary=vocabulary_from(index), timeout=5)
+    retriever = KnowledgeRetriever(store, vocabulary=vocabulary_from(index), posts=posts_from(index),
+                                   timeout=5)
 
     global BUDGET
     budget = BUDGET = Budget(args.max_calls if args.authorize_spend else None)
