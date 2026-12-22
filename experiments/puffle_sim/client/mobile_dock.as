@@ -27,7 +27,7 @@
          {
             return;
          }
-         layout = {left:bar.xMin,right:bar.xMax,bottom:bar.yMax,chat:(chat.xMin + chat.xMax) / 2,clips:[]};
+         layout = {left:bar.xMin,right:bar.xMax,top:bar.yMin,bottom:bar.yMax,chat:(chat.xMin + chat.xMax) / 2,clips:[]};
          var names = ["dock_mc","emote_menu_mc","action_menu_mc","safe_menu_mc"];
          var i = 0;
          while(i < names.length)
@@ -59,6 +59,8 @@
             shift = (from.x + to.x) / 2 - layout.chat;
          }
       }
+      // For updateMobileMap: where the strip starts and how much the bar shrank.
+      layout.view = {cropped:view.length == 2,left:from.x,scale:scale};
       var key = scale + "," + shift;
       var j = 0;
       var item;

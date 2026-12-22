@@ -40,7 +40,7 @@ PUFFLE_MANAGER = '''class com.clubpenguin.engine.PuffleManager
 
 class GlaciarEnginePatchTest(unittest.TestCase):
     def camera(self):
-        return (CLIENT / 'mobile_camera_glaciar.as').read_text(encoding='utf-8')
+        return patch.camera_methods()
 
     def test_camera_starts_from_the_engine_only_care_station_controller(self):
         source = patch.patch_source(CARE_STATION, patch.CAMERA_CONSTRUCTOR_TAIL, patch.CAMERA_CONSTRUCTOR_PATCH,
@@ -53,9 +53,24 @@ class GlaciarEnginePatchTest(unittest.TestCase):
 
     def test_camera_does_not_depend_on_puffle_manager_fields(self):
         # shell.swf defines PuffleManager first, so nothing in the camera may assume it runs there.
-        camera = self.camera()
+        camera = (CLIENT / 'mobile_camera_glaciar.as').read_text(encoding='utf-8')
         self.assertNotIn('this._engine', camera)
         self.assertNotIn('this._shell', camera)
+
+    def test_phone_hud_follows_the_camera(self):
+        # The dock (chat) and the map icon move with the visible strip; before, neither was in the 2017 engine.
+        camera = self.camera()
+        for name in ('updateMobileDock', 'updateMobileMap'):
+            self.assertEqual(camera.count(f'function {name}()'), 1)
+        # The interface is not a field of this class: it has to be looked up before the HUD methods use it.
+        frame = camera[camera.index('camera.onEnterFrame'):camera.index('camera.report = ')]
+        steps = [frame.index(step) for step in (
+            'owner.hud._interface = _global.getCurrentInterface();',
+            'owner.hud.updateMobileDock();', 'owner.hud.updateMobileMap();')]
+        self.assertEqual(steps, sorted(steps))
+
+    def test_map_state_is_reported_to_the_page(self):
+        self.assertIn('fscommand("glaciarMap",open ? "1" : "0")', self.camera())
 
     def test_puffle_manager_keeps_only_the_puffle_chat(self):
         source = patch.patch_source(PUFFLE_MANAGER, patch.PUFFLE_CONSTRUCTOR_TAIL, patch.PUFFLE_CONSTRUCTOR_PATCH,

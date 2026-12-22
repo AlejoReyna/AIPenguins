@@ -64,7 +64,8 @@ def ensure_glaciar_engine_patch() -> None:
         return
     patch_dir = ROOT / 'experiments/puffle_sim/client'
     inputs = [vendor, *(patch_dir / name for name in (
-        'build_engine_glaciar.py', 'build_engine.py', 'mobile_camera_glaciar.as', 'renderer.as'))]
+        'build_engine_glaciar.py', 'build_engine.py', 'mobile_camera_glaciar.as', 'mobile_dock.as',
+        'mobile_map.as', 'renderer.as'))]
     if dest.is_file() and dest.stat().st_mtime_ns >= max(path.stat().st_mtime_ns for path in inputs):
         return
     PATCH_DIR.mkdir(parents=True, mode=0o700, exist_ok=True)

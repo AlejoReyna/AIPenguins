@@ -1,4 +1,4 @@
-"""Patch the 2017 engine.swf with the Glaciar camera and puffle chat renderer.
+"""Patch the 2017 engine.swf with the Glaciar camera, phone HUD and puffle chat renderer.
 
 shell.swf (loaded at boot, before the engine) ships an identical
 com.clubpenguin.engine.PuffleManager. AS2 registers the first definition of a
@@ -49,6 +49,15 @@ CAMERA_CONSTRUCTOR_PATCH = (
 CAMERA_INSERTION = '   function destroy()\n'
 
 
+CLIENT = Path(__file__).resolve().parent
+# The phone HUD (dock with the chat, map icon) follows the camera, so it lives in the same class.
+CAMERA_SOURCES = ('mobile_camera_glaciar.as', 'mobile_dock.as', 'mobile_map.as')
+
+
+def camera_methods():
+    return ''.join((CLIENT / name).read_text(encoding='utf-8') for name in CAMERA_SOURCES)
+
+
 def patch_source(source, tail, patch, insertion, methods, label):
     if source.count(tail) != 1 or source.count(insertion) != 1:
         raise SystemExit(f'Unexpected {label} layout; refusing to patch')
@@ -67,9 +76,8 @@ def main():
     if args.output.exists():
         raise SystemExit('Output exists; refusing to overwrite')
 
-    here = Path(__file__).resolve().parent
-    camera = (here / 'mobile_camera_glaciar.as').read_text(encoding='utf-8')
-    renderer = (here / 'renderer.as').read_text(encoding='utf-8')
+    camera = camera_methods()
+    renderer = (CLIENT / 'renderer.as').read_text(encoding='utf-8')
     java = ['java', '-Djava.awt.headless=true', '-jar', str(args.ffdec.resolve())]
     with tempfile.TemporaryDirectory(prefix='glaciar-engine-') as tmp:
         tmp = Path(tmp)
