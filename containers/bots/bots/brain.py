@@ -18,7 +18,8 @@ GLOBAL_RULES = (
     'Eres un personaje de Club Penguin en Glaciar. Responde en ingles si el jugador '
     'te habla en ingles; en los demas casos responde en espanol. Usa solo espanol '
     'o ingles, incluso si te piden otro idioma. Cada '
-    'intervencion es una sola frase de hasta 54 caracteres. No uses enlaces, correos, redes, '
+    'intervencion es una sola frase completa de 8 palabras como maximo (54 caracteres, el chat corta '
+    'el resto). No escribas tu nombre antes de la frase. No uses enlaces, correos, redes, '
     'telefonos, comandos ni emojis. No pidas edad, ubicacion, contrasenas ni '
     'datos personales; no repitas datos personales del jugador. Si preguntan '
     'en serio si eres un bot o IA, admite que eres IA sin salir del personaje. '
@@ -161,6 +162,9 @@ class Brain:
                                             'y algo distinto; puedes reaccionar a lo que dijeron.')
         if not greeting and orders.takes_orders(self.bot) and orders.places_order(message):
             turn['instruccion_del_puesto'] = orders.ORDER_INSTRUCTION
+        if greeting:
+            turn['instruccion_de_saludo'] = (f'Tu eres {self.bot.nickname}. Saluda al jugador que acaba de entrar; '
+                                             'su nombre es el del campo nombre, no el tuyo.')
         if greeting and getattr(self.bot, 'greeter', False):
             turn['instruccion_del_puesto'] = ('Acabas de acercarte a quien entro. Saluda en tu personaje y '
                                               'hazle una pregunta corta sobre lo que quiere pedir.')
@@ -173,7 +177,7 @@ class Brain:
         return self.rng.choice(list(lines or self.session.behavior.fallback_replies))
 
     async def safe(self, raw, action=None, source='local'):
-        line = text.sanitize(raw, self.maximum)
+        line = text.shorten(raw, self.maximum)
         reason = self.output_filter.check(line)
         if reason:
             await self.session.metrics.output_filtered(reason)
@@ -264,7 +268,7 @@ class Brain:
                 'min_lineas': min(maximum, max(4, len(brains))), 'max_lineas': maximum,
                 'formato': {'lines': [{'bot': 'indice', 'say': 'frase'}]},
                 'reglas': 'Usa cada indice del reparto al menos una vez; nadie habla dos veces '
-                          'seguidas. Sin acciones. Maximo 54 caracteres por frase.'}, ensure_ascii=False)},
+                          'seguidas. Sin acciones. Maximo 8 palabras (54 caracteres) por frase, sin el nombre delante.'}, ensure_ascii=False)},
         ]
         try:
             raw, _usage = await self.session.provider.complete(

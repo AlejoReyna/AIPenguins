@@ -47,6 +47,27 @@ def sanitize(text, max_length=54):
     return cleaned
 
 
+# Words that leave a shortened line hanging ("... como la").
+_DANGLING = frozenset('a al and at by como con de del e el en for from in la las lo los mi my o of on or para por '
+                      'que se sin su the to tu tus un una unas unos with y your'.split())
+
+
+def shorten(text, max_length=54):
+    """``sanitize`` for model text: a long line ends at a sentence, a clause or a word, never inside one."""
+    whole = sanitize(text, max(len(str(text)), max_length))
+    if len(whole) <= max_length:
+        return whole
+    head = whole[:max_length + 1]
+    for pattern in (r'[.!?\u2026]+(?=\s)', r'[,;:](?=\s)'):
+        ends = [match.end() for match in re.finditer(pattern, head) if match.end() <= max_length]
+        if ends and ends[-1] >= max_length // 2:
+            return head[:ends[-1]].rstrip(' ,;:')
+    words = head.split(' ')[:-1]
+    while len(words) > 1 and fold(words[-1]).strip('\u00a1\u00bf,;:') in _DANGLING:
+        words.pop()
+    return ' '.join(words).rstrip(' ,;:\u00a1\u00bf') or whole[:max_length].strip()
+
+
 def mentions(message, names):
     """True when any of ``names`` (case-insensitive) appears in the message."""
     if not message:

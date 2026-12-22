@@ -1,7 +1,7 @@
 """Sanitation and mention detection must never allow protocol injection."""
 import unittest
 
-from bots.text import mentions, sanitize
+from bots.text import mentions, sanitize, shorten
 
 
 class SanitizeTests(unittest.TestCase):
@@ -63,3 +63,27 @@ class MentionTests(unittest.TestCase):
         self.assertFalse(mentions('hola mundo', ['GuiaIA']))
         self.assertFalse(mentions('guitarra para todos', ['Guia']))
         self.assertFalse(mentions('', ['GuiaIA']))
+
+
+class ShortenTests(unittest.TestCase):
+    def test_long_lines_end_cleanly(self):
+        for raw, expected in (
+                ('¡Claro, crack! Mira: paso básico, izquierda, derecha, ¡y giro!', '¡Claro, crack! Mira: paso básico, izquierda, derecha'),
+                ('La nieve cae sobre todos, Pingu. Caer no es fracasar, es aprender.', 'La nieve cae sobre todos, Pingu.'),
+                ('El ninja empieza con mucha paciencia y sigue tranquilo como la nieve', 'El ninja empieza con mucha paciencia y sigue tranquilo')):
+            self.assertEqual(shorten(raw), expected)
+
+    def test_a_shortened_line_does_not_hang_on_a_connector(self):
+        self.assertEqual(shorten('Nos vemos en la pista de hielo con el equipo de la isla', 40),
+                         'Nos vemos en la pista de hielo')
+
+    def test_short_lines_and_the_framing_rules_do_not_change(self):
+        for raw in ('Hola', '!ayuda', 'a%b|c', '', '   ', 'x' * 54):
+            self.assertEqual(shorten(raw), sanitize(raw))
+        self.assertEqual(shorten('a' * 300), 'a' * 54)
+        self.assertNotIn('%', shorten('%xt%s%m#sm% ' + 'hola ' * 40))
+
+    def test_never_longer_than_the_chat_box(self):
+        for size in (8, 20, 54):
+            for raw in ('palabra ' * 30, 'uno, dos, tres, ' * 10, 'Fin. ' * 40, '¿¡' * 60):
+                self.assertLessEqual(len(shorten(raw, size)), size)
