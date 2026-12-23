@@ -20,7 +20,7 @@ from test_session import wait_until
 from test_world import record
 
 CARDS = Path(__file__).resolve().parents[1] / 'containers/bots/cast'
-SKI_HILL = ('avalancha', 'bolazo', 'copito', 'nevado', 'ventisca')  # five residents of room 230
+TOWN_CENTER = ('ventisca', 'copito', 'nube', 'rayo')  # four residents of room 100
 
 
 def bodies(usernames, personal=55.0, approximate=1, walk_weight=4, seed=7):
@@ -102,9 +102,9 @@ class SpacingFunctionTests(unittest.TestCase):
 
 class BodySpacingTests(unittest.IsolatedAsyncioTestCase):
     async def test_arrivals_step_off_the_shared_spawn_onto_free_trusted_spots(self):
-        config, _world, lives = bodies(SKI_HILL)
-        room = config.catalog.require(230)
-        self.assertEqual(stacked(lives), 10)  # all five joined on the designer spawn
+        config, _world, lives = bodies(TOWN_CENTER)
+        room = config.catalog.require(100)
+        self.assertEqual(stacked(lives), 6)  # all four joined on the designer spawn
         for life in lives:
             async with life.session.body_lock:
                 await life.settle()
@@ -116,7 +116,7 @@ class BodySpacingTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_without_trusted_floor_or_with_spacing_off_the_post_is_kept(self):
         for kwargs in ({'approximate': 0}, {'personal': 0}):
-            _config, _world, lives = bodies(SKI_HILL, **kwargs)
+            _config, _world, lives = bodies(TOWN_CENTER, **kwargs)
             for life in lives:
                 async with life.session.body_lock:
                     self.assertFalse(await life.settle())
@@ -125,7 +125,7 @@ class BodySpacingTests(unittest.IsolatedAsyncioTestCase):
     async def test_steady_state_walking_keeps_penguins_apart(self):
         results = {}
         for personal in (0, 55):
-            _config, _world, lives = bodies(SKI_HILL, personal=personal)
+            _config, _world, lives = bodies(TOWN_CENTER, personal=personal)
             for life in lives:
                 async with life.session.body_lock:
                     await life.settle()
@@ -136,7 +136,7 @@ class BodySpacingTests(unittest.IsolatedAsyncioTestCase):
                     async with life.session.body_lock:
                         await life._step()
                     overlapping += stacked(lives)
-                    pairs += 10
+                    pairs += 6
             results[personal] = overlapping / pairs
         self.assertLess(results[55], 0.02)
         self.assertGreater(results[0], results[55])
@@ -167,9 +167,9 @@ class BodySpacingTests(unittest.IsolatedAsyncioTestCase):
         self.assertGreater(math.dist(point, (330, 247)), 45)  # still the roomiest trusted point
 
     async def test_active_schedule_labels_roam_and_post_labels_stay(self):
-        config, _world, lives = bodies(('bolazo',))  # "play" at Ski Hill for nine hours, no post
+        config, _world, lives = bodies(('bolazo',))  # "play" at The Plaza for nine hours, no post
         life = lives[0]
-        rects = config.catalog.require(230).approx_walk
+        rects = config.catalog.require(300).approx_walk
         life.activity = 'play'
         points = [life.target() for _ in range(200)]
         moved = [point for point in points if point is not None]

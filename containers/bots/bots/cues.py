@@ -53,7 +53,7 @@ DOCK_AI_PENGUINS = Cue(
 CUES = (DOCK_AI_PENGUINS,)
 
 # username -> room the penguin stays in while a scene is being recorded.
-STAGED = {'salitre': 800, 'mambo': 800}
+STAGED = {}
 
 
 def staged():
@@ -75,7 +75,7 @@ def staged_room(username):
 # Penguins who always take a "follow me" for a recorded scene: their post, schedule and
 # coverage rules do not hold them back. ``BOTS_FOLLOWERS`` overrides it (``user,user``;
 # empty = nobody). Empty ``FOLLOWERS`` to give them their normal day back.
-FOLLOWERS = {'pacopregon'}
+FOLLOWERS = set()
 
 
 def is_follower(username):

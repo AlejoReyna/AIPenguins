@@ -415,6 +415,10 @@ def cmd_bots(args):
         extra_env['BOTS_MUSIC_SECRET_FILE'] = '/etc/bots-music/secret'
     if args.dev_code or args.cast:
         extra_env['BOTS_CAST_DIR'] = '/etc/bots-cast'
+    if args.cast:
+        extra_env['BOTS_DIALOGUE_ENABLED'] = 'true'
+        extra_env['BOTS_LIFE_ENABLED'] = 'true'
+        extra_env['BOTS_LIFE_APPROXIMATE_WALK'] = '1'
     bots_image = pick_image('bots', args.bots_image)
     if not image_ok(bots_image) or args.rebuild_bots:
         docker(['build', '-t', bots_image, str(ROOT / 'containers' / 'bots')])

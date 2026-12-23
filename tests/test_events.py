@@ -138,7 +138,8 @@ class EventTests(unittest.IsolatedAsyncioTestCase):
         visitors = [s for s in manager.sessions if s.bot.room not in (120, 121) and s.room_id in (120, 121)]
         self.assertEqual(len(visitors), 4)
         self.assertEqual({s.room_id for s in visitors}, {120, 121})
-        self.assertGreaterEqual(manager.director.travel.projected()[230], 2)
+        self.assertGreaterEqual(manager.director.travel.projected()[100], 2)
+        self.assertGreaterEqual(manager.director.travel.projected()[340], 3)
 
 
 class LifeConfigTests(unittest.TestCase):
@@ -149,3 +150,8 @@ class LifeConfigTests(unittest.TestCase):
                     {'follow_seconds': 601}, {'departure_min': 2, 'departure_max': 1}, {'dojo_hour': 24}):
             with self.subTest(raw=raw), self.assertRaises(ConfigError):
                 build_config(dict(document, life=raw), {})
+        self.assertEqual(build_config(document, {'BOTS_LIFE_APPROXIMATE_WALK': '1'}).life.approximate_walk, 1)
+        self.assertEqual(build_config(document, {'BOTS_LIFE_APPROXIMATE_WALK': 'true'}).life.approximate_walk, 1)
+        self.assertEqual(build_config(document, {'BOTS_LIFE_APPROXIMATE_WALK': '0'}).life.approximate_walk, 0)
+        with self.assertRaises(ConfigError):
+            build_config(document, {'BOTS_LIFE_APPROXIMATE_WALK': 'maybe'})

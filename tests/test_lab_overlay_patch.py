@@ -32,9 +32,15 @@ class LabOverlayPatchTest(unittest.TestCase):
         houdini_out = patch.transform_houdini('data/penguin.py', houdini_penguin)
         self.assertIn('server_default=db.text("10000")', houdini_out)
         self.assertNotIn('server_default=db.text("500")', houdini_out)
+        for col in ('opened_playercard', 'special_wave', 'special_dance', 'special_snowball'):
+            self.assertIn(f'{col} = db.Column(db.Boolean, nullable=False, server_default=db.text("true"))', houdini_out)
 
         dash_out = patch.transform_dash('routes/create/legacy.py', legacy)
         self.assertIn('coins=app.config.STARTING_COINS', dash_out)
+        self.assertIn('opened_playercard=True,', dash_out)
+        self.assertIn('special_wave=True,', dash_out)
+        self.assertIn('special_dance=True,', dash_out)
+        self.assertIn('special_snowball=True,', dash_out)
         self.assertIn("request.form.get('nickname', '')", dash_out)
         self.assertIn('nickname=display_name', dash_out)
         self.assertIn('grant_for_penguin(db, penguin.id, puffle_name)', dash_out)

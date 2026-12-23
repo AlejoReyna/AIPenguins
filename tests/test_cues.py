@@ -68,7 +68,7 @@ class StagedTests(unittest.TestCase):
             self.assertEqual(cues.staged(), {'mambo': 800})
         env = {k: v for k, v in os.environ.items() if k != 'BOTS_STAGED'}
         with patch.dict(os.environ, env, clear=True):
-            self.assertEqual(cues.staged_room('Salitre'), 800)
+            self.assertIsNone(cues.staged_room('Salitre'))
 
     def test_staged_penguin_is_homed_in_its_room_and_stays_there(self):
         with patch.dict(os.environ, {'BOTS_STAGED': 'mambo:800'}):

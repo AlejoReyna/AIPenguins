@@ -183,7 +183,7 @@ class LifeConfig:
     """Opt-in Phase 3. Durations are seconds; times of day use BOTS_TZ."""
     DEFAULTS = {'visit_seconds': 180.0, 'follow_seconds': 600.0,
                 'departure_min': 1.0, 'departure_max': 2.0, 'tick_seconds': 2.0,
-                'wander_chance': 0.15, 'minimum_home_share': 0.75,
+                'wander_chance': 0.25, 'minimum_home_share': 0.75,
                 'conversation_seconds': 180.0, 'dojo_hour': 18, 'walk_weight': 1,
                 'approximate_walk': 0}
 
@@ -349,6 +349,14 @@ def _parse_life(raw, env):
     if not all(isinstance(value, bool) for value in (enabled, events, autonomous)):
         raise ConfigError('life.enabled/events/autonomous must be booleans')
     values = {key: _number(raw, key, default, 0, 'life') for key, default in LifeConfig.DEFAULTS.items()}
+    if 'BOTS_LIFE_APPROXIMATE_WALK' in env:
+        raw_approx = str(env['BOTS_LIFE_APPROXIMATE_WALK']).strip().lower()
+        if raw_approx in ('1', 'true'):
+            values['approximate_walk'] = 1
+        elif raw_approx in ('0', 'false'):
+            values['approximate_walk'] = 0
+        else:
+            raise ConfigError('BOTS_LIFE_APPROXIMATE_WALK must be 0, 1, true or false')
     if (not .75 <= values['minimum_home_share'] <= 1 or not 0 <= values['wander_chance'] <= 1
             or not 0 < values['follow_seconds'] <= 600 or not 0 < values['visit_seconds'] <= 900
             or values['tick_seconds'] < .05 or values['departure_max'] < values['departure_min']

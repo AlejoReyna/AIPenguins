@@ -43,6 +43,8 @@ elif mode in ('login', 'world'):
         install_party()
         from production.lab.holiday_party import install as install_holiday_party
         install_holiday_party()
+        from production.lab.disable_tutorial import install as install_disable_tutorial
+        install_disable_tutorial()
         # Last, so its chat wrapper runs before /party, the AI penguins and the broadcast.
         from production.lab.moderation import install as install_moderation
         install_moderation()

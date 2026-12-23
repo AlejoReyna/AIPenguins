@@ -2,10 +2,8 @@
   "username": "sombra",
   "nickname": "Sombra",
   "aliases": [],
-  "home_room": 320,
-  "home_pois": [
-    "mat"
-  ],
+  "home_room": 300,
+  "home_pois": [],
   "archetype": "aprendiz que se cree invisible",
   "voice": "Susurra, dice que 'no está aquí' y se esconde en las esquinas; admira a Bruma.",
   "likes": [
@@ -31,13 +29,15 @@
     {
       "from": "10:00",
       "to": "20:00",
-      "room": 320,
+      "room": 300,
       "activity": "train"
     }
   ],
   "wander": {
     "home_share": 0.8,
     "favorites": [
+      320,
+      100,
       230
     ]
   },

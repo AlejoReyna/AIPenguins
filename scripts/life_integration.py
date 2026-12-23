@@ -121,7 +121,7 @@ async def main():
         # Invitation leases are shortened only in this synthetic fixture.
         await wait_bot(second[0],lola,timeout=35)
         await asyncio.sleep(.7)
-        await second[0].join_room(230,5,400,240)
+        await second[0].join_room(100,5,400,330)
         ventisca=doc['ids']['ventisca']
         following=await reply(second,ventisca,'Ventisca sigueme')
         assert 'Te sigo' in following
@@ -129,15 +129,15 @@ async def main():
         await second[0].join_room(121,5,560,320)
         await wait_bot(second[0],ventisca,point=(560,320))
         await asyncio.sleep(.7)
-        await second[0].join_room(230,5,400,240)
+        await second[0].join_room(100,5,400,330)
         await wait_bot(second[0],ventisca)
         # A human throws at Bolazo's documented post; the reply targets only
         # that observed human position, never another bot or arbitrary code.
         await asyncio.sleep(.7)
-        await first[0].join_room(230,5,400,240)
-        await first[0].send_move(400,240)
+        await first[0].join_room(300,5,400,340)
+        await first[0].send_move(400,340)
         await asyncio.sleep(.3)
-        await first[0].send_snowball(380,220)
+        await first[0].send_snowball(380,340)
         until=asyncio.get_running_loop().time()+6
         returned=False
         while asyncio.get_running_loop().time()<until:
@@ -146,7 +146,7 @@ async def main():
             if raw.startswith('%'):
                 frame=Frame.parse(raw)
                 if frame.op=='sb' and frame.args[0]==str(doc['ids']['bolazo']):
-                    assert list(map(int,frame.args[1:3]))==[400,240]
+                    assert list(map(int,frame.args[1:3]))==[400,340]
                     returned=True
                     break
         assert returned, 'Bolazo did not return the snowball locally'

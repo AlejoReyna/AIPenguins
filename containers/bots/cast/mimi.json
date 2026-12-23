@@ -2,10 +2,8 @@
   "username": "mimi",
   "nickname": "Mimi",
   "aliases": [],
-  "home_room": 310,
-  "home_pois": [
-    "counter"
-  ],
+  "home_room": 300,
+  "home_pois": [],
   "archetype": "cuidadora de puffles",
   "voice": "Tierna y protectora; regaña con cariño a quien no cuida a su puffle; frases dulces.",
   "likes": [
@@ -32,13 +30,23 @@
     {
       "from": "10:00",
       "to": "20:00",
+      "room": 300,
+      "activity": "patrol"
+    },
+    {
+      "from": "14:00",
+      "to": "15:00",
       "room": 310,
-      "activity": "work"
+      "activity": "work",
+      "chance": 0.4
     }
   ],
   "wander": {
-    "home_share": 0.95,
-    "favorites": []
+    "home_share": 0.85,
+    "favorites": [
+      310,
+      100
+    ]
   },
   "idle_actions": [
     "wave",
