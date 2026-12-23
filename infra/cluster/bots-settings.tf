@@ -138,11 +138,7 @@ locals {
   bots_party_on_demand = var.party_enabled && var.bots_cast_enabled
   bots_cast_name       = local.bots_party_on_demand ? "bots-cast-party-on-demand" : "bots-cast"
   bots_party_launcher  = "/etc/bots-cast/start-with-party.py"
-  bots_public_bench = toset([
-    "avalancha.json", "bolazo.json", "bruma.json", "copito.json", "lolaritmo.json",
-    "mimi.json", "nevado.json", "nube.json", "pixel.json", "sombra.json",
-    "titogroove.json", "tormenta.json", "ventisca.json",
-  ])
+  bots_public_bench    = toset([])
   bots_cast_cards = {
     for name in fileset("${path.module}/../../containers/bots/cast", "*.json") :
     name => file("${path.module}/../../containers/bots/cast/${name}")

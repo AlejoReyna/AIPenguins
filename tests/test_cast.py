@@ -29,8 +29,8 @@ class CastTests(unittest.TestCase):
             self.assertLessEqual(len(card.nickname), 30)
             self.assertEqual(card.appearance_items, ())
             counts[card.home_room] = counts.get(card.home_room, 0) + 1
-        self.assertEqual(counts, {120: 3, 121: 2, 802: 2, 300: 1, 330: 1,
-                                  310: 1, 340: 4, 320: 3, 230: 5, 800: 1})
+        self.assertEqual(counts, {100: 4, 120: 3, 121: 1, 230: 2, 300: 4,
+                                  320: 2, 330: 1, 340: 4, 800: 1, 802: 1})
 
     def test_cast_is_an_explicit_opt_in_and_unmatched_credentials_stay_legacy(self):
         document = config_document_world(6112)

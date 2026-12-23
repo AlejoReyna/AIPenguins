@@ -302,24 +302,25 @@ class InvitationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(travel.projected()[120], 3)
 
     async def test_singleton_with_a_human_stays_and_says_why(self):
-        manager, travel, _now = travel_fixture(usernames=('mimi',))
+        manager, travel, _now = travel_fixture(usernames=('bruno',))
         self.addAsyncCleanup(manager.close)
-        mimi = manager.sessions[0]
-        _wire(mimi)
-        manager.world.member_added(310, record(HUMAN, 'SyntheticHuman', 200, 200))
+        bruno = manager.sessions[0]
+        _wire(bruno)
+        manager.world.member_added(340, record(HUMAN, 'SyntheticHuman', 200, 200))
         log = self._log()
-        await travel.answer_human_igloo(mimi, HUMAN, 'yours', WHEN)
+        await travel.answer_human_igloo(bruno, HUMAN, 'yours', WHEN)
         self.assertEqual(_events(log)[0]['reason'], 'off_schedule')
-        self.assertEqual(mimi.room_id, 310)
+        self.assertEqual(bruno.room_id, 340)
         igloo_invite.HOST_CHANCE = 1
-        mimi.behavior.life._last = OFF_DUTY
+        off_duty = dt.datetime(2026, 11, 11, 23, tzinfo=UTC)
+        bruno.behavior.life._last = off_duty
         # A fresh human so the pair cooldown from the work refusal does not apply.
-        await travel.consider_igloo(mimi.behavior.life, OFF_DUTY)
+        await travel.consider_igloo(bruno.behavior.life, off_duty)
         rows = _events(log)
         self.assertEqual(rows[-1]['reason'], 'room_min_guard')
-        self.assertEqual(mimi.room_id, 310)
+        self.assertEqual(bruno.room_id, 340)
         self.assertEqual(travel.reservations, {})
-        self.assertEqual(mimi.provider.calls, 0)
+        self.assertEqual(bruno.provider.calls, 0)
 
     async def test_low_energy_and_a_busy_partner_decline_before_any_walk(self):
         manager, travel, _now = travel_fixture(usernames=('lolaritmo',))

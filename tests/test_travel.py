@@ -154,7 +154,7 @@ class TravelTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(TravelDenied) as blocked:
             travel.reserve(manager.sessions[6], 121)
         self.assertEqual(blocked.exception.reason, 'capacity')
-        self.assertEqual(travel.projected()[121], 4)
+        self.assertEqual(travel.projected()[121], 3)
 
     async def test_an_outgoing_visitor_does_not_free_capacity_until_it_has_left(self):
         names = ('lolaritmo', 'titogroove', 'mambo', 'ventisca', 'bolazo', 'avalancha',
@@ -342,10 +342,10 @@ class TravelTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(error.exception.reason, 'conversation')
 
     async def test_snowball_reaction_is_local_deduplicated_and_does_not_move(self):
-        manager, _travel, _now = await self.make(usernames=('bolazo', 'ventisca', 'avalancha'))
+        manager, _travel, _now = await self.make(usernames=('bolazo', 'pacopregon', 'sombra'))
         bolazo = manager.sessions[0]
-        manager.world.member_added(230, record(999, 'SyntheticHuman', 400, 240))
-        position = next(m for m in manager.world.members(230) if m.id == bolazo.player_id)
+        manager.world.member_added(300, record(999, 'SyntheticHuman', 400, 240))
+        position = next(m for m in manager.world.members(300) if m.id == bolazo.player_id)
         for observer in manager.sessions:
             await observer._handle_xt(f'%xt%sb%-1%999%{position.x}%{position.y}%')
         bolazo.send_snowball.assert_awaited_once_with(400, 240)

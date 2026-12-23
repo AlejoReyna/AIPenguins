@@ -46,6 +46,7 @@
   "wander": {
     "home_share": 0.85,
     "favorites": [
+      100,
       330
     ]
   },

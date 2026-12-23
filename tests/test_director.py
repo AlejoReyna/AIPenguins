@@ -284,11 +284,11 @@ class DirectorTests(unittest.IsolatedAsyncioTestCase):
         observer = manager.sessions[0]
         await director.on_chat(observer, 999, 'Paco, donde esta Rayo?')
         await drain(director, 300)
-        self.assertEqual(sent(manager), [('pacopregon', 'Rayo esta en Estadio.')])
+        self.assertEqual(sent(manager), [('pacopregon', 'Rayo esta en Pueblo.')])
         self.assertEqual(provider.calls, [])
         pixel, rayo = manager.sessions[2], manager.sessions[1]
         self.assertTrue(director.knows(pixel, rayo, 121))
-        self.assertFalse(director.knows(rayo, observer, 802))
+        self.assertFalse(director.knows(rayo, observer, 100))
         manager.world.bot_left(rayo.player_id)
         await director.on_chat(observer, 999, 'Paco, donde anda Rayo?')
         await drain(director, 300)

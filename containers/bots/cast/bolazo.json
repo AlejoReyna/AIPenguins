@@ -2,7 +2,7 @@
   "username": "bolazo",
   "nickname": "Bolazo",
   "aliases": [],
-  "home_room": 230,
+  "home_room": 300,
   "home_pois": [],
   "archetype": "rey de las guerras de bolas de nieve",
   "voice": "Provocador y bromista; reta a guerras de bolas y responde con bolas de nieve.",
@@ -30,7 +30,7 @@
     {
       "from": "12:00",
       "to": "21:00",
-      "room": 230,
+      "room": 300,
       "activity": "play"
     },
     {
@@ -44,7 +44,9 @@
   "wander": {
     "home_share": 0.8,
     "favorites": [
-      801
+      801,
+      100,
+      230
     ]
   },
   "idle_actions": [

@@ -8,7 +8,7 @@
     "100": {
       "name": "Town Center",
       "swf": "town.swf",
-      "bot_cap": 3,
+      "bot_cap": 8,
       "measured": false,
       "client_checked": false,
       "source": "pending: block_mc has not been measured; bots homed here hold one fixed post (docs/bots.md \"Zonas medidas\" describes the method)",
@@ -214,7 +214,7 @@
     "300": {
       "name": "The Plaza",
       "swf": "plaza.swf",
-      "bot_cap": 3,
+      "bot_cap": 8,
       "measured": false,
       "client_checked": false,
       "source": "pending: block_mc has not been measured; bots homed here hold one fixed post (docs/bots.md \"Zonas medidas\" describes the method)",
@@ -406,7 +406,7 @@
     "801": {
       "name": "Snow Forts",
       "swf": "forts.swf",
-      "bot_cap": 3,
+      "bot_cap": 5,
       "measured": false,
       "client_checked": false,
       "source": "pending: block_mc has not been measured; bots homed here hold one fixed post (docs/bots.md \"Zonas medidas\" describes the method)",

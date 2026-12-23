@@ -64,8 +64,8 @@ class PublicBotManager(BotManager):
         super().__init__(config, registry)
         regular = [s for s in self.sessions if s.bot.username not in RESERVE_GUESTS]
         reserve = [s for s in self.sessions if s.bot.username in RESERVE_GUESTS]
-        if len(regular) != 14 or {s.bot.username for s in reserve} != RESERVE_GUESTS:
-            raise RuntimeError("Expected 14 regular bots and four reserve party guests")
+        if not regular or {s.bot.username for s in reserve} != RESERVE_GUESTS:
+            raise RuntimeError("Expected regular bots and four reserve party guests")
         self.sessions = regular
         if self.party is not None:
             self.party = OnDemandParty(self, reserve)

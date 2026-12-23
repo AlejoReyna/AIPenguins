@@ -65,6 +65,23 @@ LEGACY_SIGNUP_LIMIT = """    email = ''
 """
 
 
+ACCOUNT_CREATE_TAIL_SKIP_TUTORIAL = """                                   approval_en=app.config.APPROVE_USERNAME,
+                                   approval_pt=app.config.APPROVE_USERNAME,
+                                   approval_fr=app.config.APPROVE_USERNAME,
+                                   approval_es=app.config.APPROVE_USERNAME,
+                                   approval_de=app.config.APPROVE_USERNAME,
+                                   approval_ru=app.config.APPROVE_USERNAME,
+                                   opened_playercard=True,
+                                   special_wave=True,
+                                   special_dance=True,
+                                   special_snowball=True,
+                                   active=app.config.ACTIVATE_PLAYER)
+
+    await PenguinItem.create(penguin_id=penguin.id, item_id=int(color))
+    await PenguinPostcard.create(penguin_id=penguin.id, sender_id=None, postcard_id=125)
+"""
+
+
 def once(source, old, new):
     if source.count(old) != 1:
         raise ValueError('unexpected pinned source structure')
@@ -76,7 +93,7 @@ def wrap_account_create(source, create_header):
     new = (
         '    async with db.transaction():\n'
         + '\n'.join('    ' + line if line else line for line in create_header.split('\n'))
-        + '\n'.join('    ' + line if line else line for line in ACCOUNT_CREATE_TAIL.split('\n'))
+        + '\n'.join('    ' + line if line else line for line in ACCOUNT_CREATE_TAIL_SKIP_TUTORIAL.split('\n'))
         + '        await grant_for_penguin(db, penguin.id, puffle_name)\n'
     )
     return once(source, old, new)
@@ -92,6 +109,12 @@ def transform_houdini(name, data):
             'coins = db.Column(db.Integer, nullable=False, server_default=db.text("500"))',
             f'coins = db.Column(db.Integer, nullable=False, server_default=db.text("{STARTING_COINS}"))',
         )
+        for col in ('opened_playercard', 'special_wave', 'special_dance', 'special_snowball'):
+            source = once(
+                source,
+                f'{col} = db.Column(db.Boolean, nullable=False, server_default=db.text("false"))',
+                f'{col} = db.Column(db.Boolean, nullable=False, server_default=db.text("true"))',
+            )
     elif name == 'handlers/play/pet.py':
         source = once(
             source,
