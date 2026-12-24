@@ -72,6 +72,8 @@ LIVE_PAIRS = (
     ('kubernetes_config_map_v1.web_cache_startup[0]', 'kubernetes_config_map_v1.web_cache_startup_v3[0]'),
 )
 BOTS_DEPLOYMENT = 'kubernetes_deployment_v1.bots[0]'
+CAST_CONFIG_MAP = 'kubernetes_config_map_v1.bots_cast_live[0]'
+CAST_CARD_PATH = re.compile(r'data\.[A-Za-z0-9_-]+\.json')
 CAST_CHECKSUM_PATH = 'spec[0].template[0].metadata[0].annotations.checksum/cast'
 CAST_CHECKSUM_CHANGE = (
     '001bb7e7be3759dd1f32f2cdd911ab568f1c72ec64c1edc5cebca0ef4b01de46',
@@ -144,6 +146,19 @@ def added_play_url(before, after, public_hostname):
             and [item for item in new if item.get('name') != 'PLAY_URL'] == old)
 
 
+def only_cast_cards(address, kind, before, after, unknown):
+    """Recognize an update that changes nothing but persona cards (data.<name>.json).
+
+    The party launcher shares this ConfigMap but it is code that runs in the pod, so it does not
+    count as a card. diff_paths stops at its limit; compare every path here, or a long list of
+    cards could hide another change.
+    """
+    if address != CAST_CONFIG_MAP or kind != 'update':
+        return False
+    paths = diff_paths(before, after, unknown, limit=sys.maxsize)
+    return bool(paths) and all(CAST_CARD_PATH.fullmatch(path) for path in paths)
+
+
 def live_migration_step(address, kind, before, after, importing):
     """Identify exact state-only operations and the reviewed cast rollout."""
     if kind in ('import', 'forget'):
@@ -188,6 +203,7 @@ def summarize(plan, public_hostname=None):
             'adds_play_url': resource['address'].startswith('kubernetes_deployment_v1.runtime[')
             and added_play_url(before, after, public_hostname),
             'live_migration_step': live_migration_step(resource['address'], kind, before, after, importing),
+            'only_cast_cards': only_cast_cards(resource['address'], kind, before, after, change.get('after_unknown')),
             'restarts': kind in ('update', 'import+update') and any(p.startswith('spec[0].template') for p in paths),
         })
     return changes
@@ -225,12 +241,24 @@ def classify(changes, live=None, allow_destructive=(), expect=None):
                          and adoption_steps <= {*LIVE_ADOPTIONS, *LIVE_PREVIOUS})
         if adopting_live:
             notes.append('Adopting existing ConfigMaps and retaining superseded ConfigMaps on the cluster.')
+        # Persona cards are release content like the images: reviewed in the PR and loaded by the
+        # bot tests. They ship with their checksum, which only restarts the bots.
+        updating_cards = expect == 'images-only' and any(item.get('only_cast_cards') for item in changes)
+        if updating_cards:
+            notes.append('Updating the penguins\' persona cards.')
         for item in changes:
             paths = item['paths']
             if adopting_live and item.get('live_migration_step'):
                 if item['address'] in adoption_steps:
                     continue
                 if item['address'] == BOTS_DEPLOYMENT:
+                    paths = [p for p in paths if p != CAST_CHECKSUM_PATH]
+                    if not paths:
+                        continue
+            if updating_cards:
+                if item.get('only_cast_cards'):
+                    continue
+                if item['address'] == BOTS_DEPLOYMENT and item['kind'] == 'update':
                     paths = [p for p in paths if p != CAST_CHECKSUM_PATH]
                     if not paths:
                         continue

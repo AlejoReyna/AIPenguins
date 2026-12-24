@@ -140,6 +140,51 @@ class RollbackScopeTests(unittest.TestCase):
         self.assertEqual(plan_gate.classify([item], expect='images-only')['blocked'], [])
 
 
+class CastCardTests(unittest.TestCase):
+    def plan(self, old_data, new_data, old_tag='bots-old', new_tag='bots-new'):
+        def cast(data):
+            return {'metadata': [{'name': 'bots-cast-party-on-demand', 'namespace': 'clubpenguin'}], 'data': data}
+        bots = deployment(plan_gate.BOTS_DEPLOYMENT, old_tag, new_tag, 'bots')
+        for version, checksum in (('before', 'old'), ('after', 'new')):
+            bots['change'][version]['spec'][0]['template'][0]['metadata'] = [
+                {'annotations': {'checksum/cast': checksum}}]
+        return [resource(plan_gate.CAST_CONFIG_MAP, ['update'], cast(old_data), cast(new_data)), bots]
+
+    def blocked(self, plan, expect='images-only'):
+        return gate(plan, expect=expect)[1]['blocked']
+
+    def test_new_and_edited_cards_ship_with_the_images(self):
+        old = {'djia.json': 'a', 'start-with-party.py': 'code'}
+        new = {'djia.json': 'b', 'cadence.json': 'c', 'start-with-party.py': 'code'}
+        self.assertEqual(self.blocked(self.plan(old, new)), [])
+
+    def test_cards_can_change_without_a_new_bots_image(self):
+        self.assertEqual(self.blocked(self.plan({'a.json': '1'}, {'a.json': '2'}, 'same', 'same')), [])
+
+    def test_the_party_launcher_still_needs_the_operator(self):
+        plan = self.plan({'a.json': '1', 'start-with-party.py': 'x'}, {'a.json': '2', 'start-with-party.py': 'y'})
+        self.assertEqual(len(self.blocked(plan)), 2)
+
+    def test_many_cards_cannot_hide_another_change(self):
+        cards = [f'card{n:03}.json' for n in range(60)]
+        old, new = ({**dict.fromkeys(cards, value), 'start-with-party.py': value} for value in 'xy')
+        self.assertTrue(self.blocked(self.plan(old, new)))
+
+    def test_other_bots_changes_are_blocked_even_with_new_cards(self):
+        plan = self.plan({'a.json': '1'}, {'a.json': '2'})
+        plan[1]['change']['after']['spec'][0]['template'][0]['spec'][0]['service_account_name'] = 'other'
+        self.assertEqual(len(self.blocked(plan)), 1)
+
+    def test_a_checksum_without_a_card_change_is_blocked(self):
+        self.assertTrue(self.blocked(self.plan({'a.json': '1'}, {'a.json': '1'})[1:]))
+
+    def test_replacing_the_cast_or_migrating_the_registry_is_still_blocked(self):
+        plan = self.plan({'a.json': '1'}, {'a.json': '2'})
+        self.assertEqual(len(self.blocked(plan, 'registry-migration')), 2)
+        plan[0]['change']['actions'] = ['delete', 'create']
+        self.assertEqual(len(self.blocked(plan)), 2)
+
+
 class LiveConfigMapAdoptionTests(unittest.TestCase):
     def plan(self, pairs=None):
         pairs = plan_gate.LIVE_PAIRS if pairs is None else pairs
