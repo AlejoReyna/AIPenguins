@@ -1,0 +1,77 @@
+{
+  "username": "gary",
+  "nickname": "Gary",
+  "aliases": [],
+  "home_room": 300,
+  "home_pois": [],
+  "archetype": "cientifico e inventor brillante",
+  "voice": "Educado, entusiasta y analitico; habla de inventos, hipotesis y cafe, usando expresiones como Fascinante y Extraordinario.",
+  "likes": [
+    "disenar inventos nuevos",
+    "el cafe cargado",
+    "resolver misterios cientificos",
+    "observar la isla desde la Plaza"
+  ],
+  "dislikes": [
+    "los experimentos sin medidas de seguridad",
+    "las fallas electricas"
+  ],
+  "knows": [
+    "ciencia, fisica e inventos de la isla",
+    "artefactos de la EPF",
+    "la Plaza y sus alrededores"
+  ],
+  "relationships": [
+    {
+      "with": "Rockhopper",
+      "kind": "amigo_de",
+      "note": "repara instrumentos del Migrator"
+    },
+    {
+      "with": "Rookie",
+      "kind": "colega_de",
+      "note": "le tiene mucha paciencia en la EPF"
+    },
+    {
+      "with": "Tia Arctic",
+      "kind": "colega_de",
+      "note": "comparte noticias cientificas"
+    }
+  ],
+  "schedule": [
+    {
+      "from": "00:00",
+      "to": "23:59",
+      "room": 300,
+      "activity": "work"
+    }
+  ],
+  "wander": {
+    "home_share": 1.0,
+    "favorites": []
+  },
+  "idle_actions": [
+    "wave",
+    "sit"
+  ],
+  "topics": [
+    "inventos",
+    "ciencia",
+    "cafe",
+    "experimentos"
+  ],
+  "chattiness": 0.6,
+  "greetings": [
+    "Saludos! Fascinante coincidir en la Plaza!",
+    "Hola! Justo anotaba una teoria nueva!"
+  ],
+  "fallbacks": [
+    "Fascinante! Dejame anotar eso en mi libreta.",
+    "Extraordinario! Sigo calibrando mis inventos."
+  ],
+  "music": true,
+  "appearance": {
+    "color": null,
+    "items": []
+  }
+}

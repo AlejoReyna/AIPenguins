@@ -27,9 +27,9 @@ _ENGAGED_SECONDS = 60.0   # a bot that replied this recently is "talking with" t
 _REACTION = (0.6, 1.8)    # seconds to notice a message before typing starts
 _TYPING_MAX = 9.0         # nobody waits longer than this for a short chat line
 _ROOM_NAMES = {100: 'Pueblo', 110: 'Cafeteria', 111: 'Biblioteca', 120: 'Disco',
-               121: 'Lounge', 230: 'Ski Hill', 300: 'Plaza', 310: 'Tienda de mascotas',
-               320: 'Dojo', 330: 'Pizzeria', 340: 'Teatro', 800: 'Muelle',
-               801: 'Fuertes de nieve', 802: 'Estadio'}
+               121: 'Lounge', 200: 'Centro de Esqui', 230: 'Ski Hill', 300: 'Plaza',
+               310: 'Tienda de mascotas', 320: 'Dojo', 330: 'Pizzeria', 340: 'Teatro',
+               410: 'Faro', 800: 'Muelle', 801: 'Fuertes de nieve', 802: 'Estadio'}
 # Chat aimed at everyone (matched on folded text): plural "you" (ustedes and vosotros
 # verb forms), group vocatives and open calls such as "alguien".
 _GROUP_RE = re.compile(

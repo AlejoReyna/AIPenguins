@@ -180,6 +180,31 @@
       ],
       "approx_source": "Derived from the room SWF block_mc mask (FFDec 26.4.0, scripts/measure-room-masks.py): largest all-floor rectangles inset 12 px. NOT verified in Ruffle, so the room stays unmeasured for POIs and exits."
     },
+    "200": {
+      "name": "Ski Village",
+      "swf": "village.swf",
+      "bot_cap": 5,
+      "measured": false,
+      "client_checked": false,
+      "source": "pending: block_mc has not been measured; bots homed here hold one fixed post (docs/bots.md \"Zonas medidas\" describes the method)",
+      "spawn": {
+        "x": 380,
+        "y": 340
+      },
+      "spawn_source": "start_x/start_y in village.swf DoAction frame script (designer value)",
+      "walk": [],
+      "pois": {},
+      "exits": [],
+      "approx_walk": [
+        {
+          "min_x": 220,
+          "max_x": 540,
+          "min_y": 280,
+          "max_y": 400
+        }
+      ],
+      "approx_source": "Conservative center snow-plaza rectangle around village.swf spawn (380,340). NOT verified in Ruffle, so the room stays unmeasured for POIs and exits."
+    },
     "230": {
       "name": "Ski Hill",
       "swf": "mtn.swf",
@@ -313,7 +338,7 @@
     "330": {
       "name": "Pizza Parlor",
       "swf": "pizza.swf",
-      "bot_cap": 4,
+      "bot_cap": 5,
       "measured": true,
       "client_checked": true,
       "source": "block_mc of pizza.swf exported with FFDec and the zone checked in Ruffle with a penguin at every corner and the centre, 2026-11-04 (docs/bots.md \"Zonas medidas\"; scripts/bot_accounts.py MEASURED_WORK_AREAS) Floor widened on 2026-11-06 to the block_mc mask rectangles (scripts/measure-room-masks.py); the oven side is now reachable.",
@@ -365,6 +390,31 @@
         }
       ],
       "approx_source": "APPROXIMATE, NOT MEASURED: stage.swf places block_mc at (373,234) and covers only part of the room, so a 310x120 rectangle around the designer spawn is used; a bot may stand on a wall (cosmetic only)."
+    },
+    "410": {
+      "name": "Lighthouse",
+      "swf": "light.swf",
+      "bot_cap": 6,
+      "measured": false,
+      "client_checked": false,
+      "source": "pending: block_mc has not been measured; bots homed here hold one fixed post (docs/bots.md \"Zonas medidas\" describes the method)",
+      "spawn": {
+        "x": 400,
+        "y": 300
+      },
+      "spawn_source": "start_x/start_y in light.swf DoAction frame script (designer value)",
+      "walk": [],
+      "pois": {},
+      "exits": [],
+      "approx_walk": [
+        {
+          "min_x": 240,
+          "max_x": 540,
+          "min_y": 265,
+          "max_y": 385
+        }
+      ],
+      "approx_source": "Conservative center floor rectangle around light.swf spawn (400,300). NOT verified in Ruffle, so the room stays unmeasured for POIs and exits."
     },
     "800": {
       "name": "The Dock",

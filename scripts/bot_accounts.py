@@ -154,7 +154,7 @@ def cast_nickname_sql(bots):
     pairs = []
     for bot in bots:
         user, nick = bot['username'], bot['nickname']
-        if not re.fullmatch(r'[a-z0-9]{4,12}', user) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9 ]{0,29}', nick):
+        if not re.fullmatch(r'(?!.*  )[a-z0-9][a-z0-9 ]{2,10}[a-z0-9]', user) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9 ]{0,29}', nick):
             raise ValueError('Invalid cast identity for SQL')
         pairs.append((user, nick))
     cases = ' '.join("WHEN '%s' THEN '%s'" % pair for pair in pairs)

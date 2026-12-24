@@ -17,16 +17,18 @@ from .session import RoomChangeError
 
 ROOM_ALIASES = {100: ('pueblo',), 110: ('cafeteria', 'cafe'), 111: ('biblioteca',),
                 120: ('disco', 'pista de baile'), 121: ('lounge', 'techo'),
+                200: ('teleferico', 'centro de esqui', 'ski village'),
                 230: ('ski hill', 'colina', 'montana'), 300: ('plaza',),
                 310: ('tienda de mascotas',), 320: ('dojo',), 330: ('pizzeria',),
-                340: ('teatro',), 800: ('muelle',), 801: ('fuertes de nieve',), 802: ('estadio',)}
+                340: ('teatro',), 410: ('faro', 'lighthouse'),
+                800: ('muelle',), 801: ('fuertes de nieve',), 802: ('estadio',)}
 
 
 ROOM_NAMES_EN = {
     100: 'Town Center', 110: 'Coffee Shop', 111: 'Book Room', 120: 'Night Club',
-    121: 'Lounge', 230: 'Ski Hill', 300: 'The Plaza', 310: 'Pet Shop',
-    320: 'The Dojo', 330: 'Pizza Parlor', 340: 'The Stage', 800: 'The Dock',
-    801: 'Snow Forts', 802: 'Ice Rink',
+    121: 'Lounge', 200: 'Ski Village', 230: 'Ski Hill', 300: 'The Plaza',
+    310: 'Pet Shop', 320: 'The Dojo', 330: 'Pizza Parlor', 340: 'The Stage',
+    410: 'Lighthouse', 800: 'The Dock', 801: 'Snow Forts', 802: 'Ice Rink',
 }
 
 ENGLISH_REQUEST = re.compile(

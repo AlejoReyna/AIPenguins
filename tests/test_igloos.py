@@ -52,7 +52,7 @@ def _wire(session):
 
 class RoleTests(unittest.IsolatedAsyncioTestCase):
     async def test_helper_and_guide_never_enter_and_a_body_without_a_card_stays_out(self):
-        manager = fixture(usernames=('lolaritmo', 'peperina', 'pacopregon', 'djia'))
+        manager = fixture(usernames=('lolaritmo', 'peperina', 'pacopregon', 'baristaia', 'cadence'))
         self.addAsyncCleanup(manager.close)
         by_name = {session.bot.username: session.bot for session in manager.sessions}
         self.assertTrue(may_enter_igloo(by_name['lolaritmo']))
@@ -60,22 +60,39 @@ class RoleTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(by_name['peperina'].role, 'helper')
         self.assertFalse(may_enter_igloo(by_name['pacopregon']))
         self.assertEqual(by_name['pacopregon'].role, 'guide')
+        self.assertFalse(may_enter_igloo(by_name['cadence']))
+        self.assertEqual(by_name['cadence'].role, 'helper')
         # Role note: the Secret post stays, the role is stamped, there is no life card.
-        self.assertIsNone(by_name['djia'].card)
-        self.assertEqual(by_name['djia'].role, 'helper')
-        self.assertFalse(may_enter_igloo(by_name['djia']))
-        self.assertEqual(by_name['djia'].room, 100)
+        self.assertIsNone(by_name['baristaia'].card)
+        self.assertEqual(by_name['baristaia'].role, 'helper')
+        self.assertFalse(may_enter_igloo(by_name['baristaia']))
+        self.assertEqual(by_name['baristaia'].room, 100)
 
 
 class IglooTravelTests(unittest.IsolatedAsyncioTestCase):
     async def test_role_refuses_before_occupancy(self):
         manager, travel, _now = travel_fixture(
-            usernames=('peperina', 'pacopregon', 'djia'))
+            usernames=('peperina', 'pacopregon', 'baristaia', 'cadence'))
         self.addAsyncCleanup(manager.close)
         for session in manager.sessions:
             with self.assertRaises(TravelDenied) as rejected:
                 travel.reserve_igloo(session)
             self.assertEqual(rejected.exception.reason, 'role')
+
+    async def test_penguin_band_stays_exclusively_in_lighthouse_and_only_acts_with_human(self):
+        manager, travel, _now = travel_fixture(
+            usernames=('franky', 'petey k', 'g billy', 'stompin bob'))
+        self.addAsyncCleanup(manager.close)
+        self.assertTrue(all(s.room_id == 410 for s in manager.sessions))
+        for session in manager.sessions:
+            with self.assertRaises(TravelDenied) as rejected:
+                travel.reserve(session, 100)
+            self.assertEqual(rejected.exception.reason, 'fixed')
+            with self.assertRaises(TravelDenied) as rejected_igloo:
+                travel.reserve_igloo(session)
+            self.assertEqual(rejected_igloo.exception.reason, 'fixed')
+        # Without a human in the Lighthouse, no ambient scene starts.
+        self.assertFalse(manager.director.scene(410))
 
     async def test_resident_lease_returns_home_on_the_fixed_post(self):
         manager, travel, now = travel_fixture()

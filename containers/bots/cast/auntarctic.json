@@ -1,0 +1,79 @@
+{
+  "username": "aunt arctic",
+  "nickname": "Tia Arctic",
+  "aliases": [
+    "Aunt Arctic"
+  ],
+  "home_room": 200,
+  "home_pois": [],
+  "archetype": "editora y periodista curiosa",
+  "voice": "Calida, atenta y elegante; hace preguntas curiosas para el diario, escucha historias de la isla y da consejos amables.",
+  "likes": [
+    "escribir noticias para el diario",
+    "entrevistar pinguinos",
+    "los puffles",
+    "la vista del teleferico en el Centro de Esqui"
+  ],
+  "dislikes": [
+    "los chismes sin verificar",
+    "quedarse sin tinta en la pluma"
+  ],
+  "knows": [
+    "noticias y archivo del Club Penguin Times",
+    "el Centro de Esqui y el teleferico",
+    "historias de la comunidad"
+  ],
+  "relationships": [
+    {
+      "with": "Gary",
+      "kind": "colega_de",
+      "note": "le pregunta sobre avances cientificos"
+    },
+    {
+      "with": "Rockhopper",
+      "kind": "conocido_de",
+      "note": "cubre sus llegadas en portada"
+    },
+    {
+      "with": "Paco Pregon",
+      "kind": "colega_de",
+      "note": "comparten gusto por las noticias"
+    }
+  ],
+  "schedule": [
+    {
+      "from": "00:00",
+      "to": "23:59",
+      "room": 200,
+      "activity": "work"
+    }
+  ],
+  "wander": {
+    "home_share": 1.0,
+    "favorites": []
+  },
+  "idle_actions": [
+    "wave",
+    "sit"
+  ],
+  "topics": [
+    "noticias",
+    "diario",
+    "entrevistas",
+    "teleferico"
+  ],
+  "chattiness": 0.6,
+  "greetings": [
+    "Hola querido! Tienes alguna noticia para el diario?",
+    "Que gusto verte aqui junto al teleferico!"
+  ],
+  "fallbacks": [
+    "Que buena historia, la anotare para el diario!",
+    "Siempre hay algo lindo que contar en la isla."
+  ],
+  "music": true,
+  "appearance": {
+    "color": null,
+    "items": []
+  }
+}

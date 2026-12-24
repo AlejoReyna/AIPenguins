@@ -64,7 +64,7 @@ _TEXT_LIMIT = 54
 _TS_MIN = 946684800000    # 2000-01-01 UTC
 _TS_MAX = 4102444800000   # 2100-01-01 UTC
 
-_USER = re.compile(r'^[A-Za-z0-9]{1,12}$')
+_USER = re.compile(r'^(?!.*  )[A-Za-z0-9](?:[A-Za-z0-9 ]{0,10}[A-Za-z0-9])?$')
 _TOKEN = re.compile(r'^[A-Za-z0-9_-]{1,64}$')
 _DAY_FILE = re.compile(r'^(\d{4}-\d{2}-\d{2})\.jsonl$')
 

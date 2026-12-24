@@ -67,12 +67,12 @@ class BuildConfigTests(unittest.TestCase):
 
     def test_bad_username_is_rejected(self):
         document = config_document_world(6112)
-        document['bots'][0]['username'] = 'ab'
-        with self.assertRaises(ConfigError):
-            build_config(document)
-        document['bots'][0]['username'] = 'gu ia'
-        with self.assertRaises(ConfigError):
-            build_config(document)
+        for bad in ('ab', 'gu  ia', ' guia', 'gu-ia'):
+            document['bots'][0]['username'] = bad
+            with self.subTest(bad=bad), self.assertRaises(ConfigError):
+                build_config(document)
+        document['bots'][0]['username'] = 'aunt arctic'
+        self.assertEqual(build_config(document).bots[0].username, 'aunt arctic')
 
     def test_placeholder_password_is_rejected(self):
         document = config_document_world(6112)

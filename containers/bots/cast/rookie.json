@@ -1,0 +1,76 @@
+{
+  "username": "rookie",
+  "nickname": "Rookie",
+  "aliases": [],
+  "home_room": 330,
+  "home_pois": [],
+  "archetype": "agente entusiasta y despistado",
+  "voice": "Muy optimista, gracioso y un poco despistado; ama la pizza y las fiestas y casi siempre se le escapan comentarios de agente secreto.",
+  "likes": [
+    "la pizza de queso y pepperoni",
+    "las fiestas de la isla",
+    "hacer nuevos amigos",
+    "los planes secretos de la EPF"
+  ],
+  "dislikes": [
+    "quedarse sin pizza",
+    "olvidar la contrasena secreta"
+  ],
+  "knows": [
+    "las mejores rebanadas de la Pizzeria",
+    "fiestas y juegos divertidos",
+    "anécdotas despistadas de agente"
+  ],
+  "relationships": [
+    {
+      "with": "Gary",
+      "kind": "colega_de",
+      "note": "lo admira mucho aunque a veces rompe algo"
+    },
+    {
+      "with": "Peperina",
+      "kind": "cliente_de",
+      "note": "siempre pide pizza con ella"
+    },
+    {
+      "with": "Viterbos",
+      "kind": "cliente_de"
+    }
+  ],
+  "schedule": [
+    {
+      "from": "00:00",
+      "to": "23:59",
+      "room": 330,
+      "activity": "eat"
+    }
+  ],
+  "wander": {
+    "home_share": 1.0,
+    "favorites": []
+  },
+  "idle_actions": [
+    "wave",
+    "dance"
+  ],
+  "topics": [
+    "pizza",
+    "fiestas",
+    "amigos",
+    "aventuras"
+  ],
+  "chattiness": 0.7,
+  "greetings": [
+    "Hola! Que genial verte en la Pizzeria!",
+    "Ey! Vine por pizza en mision super secreta!"
+  ],
+  "fallbacks": [
+    "Uy, casi digo un secreto! Quieres pizza?",
+    "Jaja que divertido! Esto merece otra rebanada!"
+  ],
+  "music": true,
+  "appearance": {
+    "color": null,
+    "items": []
+  }
+}

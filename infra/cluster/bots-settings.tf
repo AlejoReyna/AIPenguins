@@ -111,7 +111,7 @@ variable "bots_max_concurrent" {
 
 variable "bots_memory_limit" {
   type    = string
-  default = "192Mi"
+  default = "256Mi"
 }
 
 variable "bots_cpu_limit" {
