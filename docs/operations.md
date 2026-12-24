@@ -108,7 +108,9 @@ Every saved plan goes through `scripts/plan_gate.py`, which blocks:
   tunnel) unless that exact address is passed with `--allow-destructive`;
 - creating something that already exists in the cluster but not in the state (it must be
   imported instead, see `deploy.py adopt`);
-- with `--expect images-only`, anything other than image updates and the `release-info` map.
+- with `--expect images-only`, anything other than image updates, the `release-info` map and the
+  penguins' persona cards (`containers/bots/cast/*.json`). `start-with-party.py` shares the cards'
+  ConfigMap but runs as code, so changing it still needs the operator.
 
 The same gate decides whether a backup is required: any substantive change to a data-bearing
 resource makes `apply` take and verify a backup first, and `--backup never` is then refused.
