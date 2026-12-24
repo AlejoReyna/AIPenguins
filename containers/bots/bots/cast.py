@@ -21,7 +21,7 @@ from . import safety
 NICKNAME_MAX = 30
 LOCAL_LINE_MAX = 54  # the AS2 chat box, same as behavior.max_message_length
 
-USERNAME_RE = re.compile(r'^[a-z0-9]{4,12}$')
+USERNAME_RE = re.compile(r'^(?!.*  )[a-z0-9][a-z0-9 ]{2,10}[a-z0-9]$')
 NICKNAME_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9 ]{0,%d}$' % (NICKNAME_MAX - 1))
 _TIME_RE = re.compile(r'^([01]\d|2[0-3]):([0-5]\d)$')
 _CARD_KEYS = frozenset({
@@ -33,7 +33,7 @@ _CARD_KEYS = frozenset({
 # A helper or a guide never walks to an igloo and never accepts an igloo invitation.
 # The next PR's accept/reject must call may_enter_igloo; there is no dialog_log yet.
 IGLOO_EXCLUDED_ROLES = frozenset({'helper', 'guide'})
-_ROLE_NOTE_KEYS = frozenset({'username', 'role'})
+_ROLE_NOTE_KEYS = frozenset({'username', 'role', 'enabled'})
 _LIST_MAX = 12
 _TEXT_MAX = 200
 

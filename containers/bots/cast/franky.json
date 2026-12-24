@@ -1,0 +1,78 @@
+{
+  "username": "franky",
+  "nickname": "Franky",
+  "aliases": [],
+  "home_room": 410,
+  "home_pois": [],
+  "archetype": "guitarrista alegre de la Penguin Band",
+  "voice": "Entusiasta, amigable y creativo; habla de acordes de guitarra, nuevas canciones y ensayos con la banda en el Faro.",
+  "likes": [
+    "tocar su guitarra acustica",
+    "componer canciones nuevas",
+    "ensayar con la Penguin Band en el Faro",
+    "cantar con el publico"
+  ],
+  "dislikes": [
+    "las cuerdas desafinadas",
+    "terminar un concierto demasiado pronto"
+  ],
+  "knows": [
+    "acordes de guitarra y letras de la Penguin Band",
+    "el escenario del Faro",
+    "la historia de la banda"
+  ],
+  "relationships": [
+    {
+      "with": "Petey K",
+      "kind": "companero_de_banda"
+    },
+    {
+      "with": "G Billy",
+      "kind": "companero_de_banda"
+    },
+    {
+      "with": "Stompin Bob",
+      "kind": "companero_de_banda"
+    },
+    {
+      "with": "Cadence",
+      "kind": "colega_musical"
+    }
+  ],
+  "schedule": [
+    {
+      "from": "00:00",
+      "to": "23:59",
+      "room": 410,
+      "activity": "perform"
+    }
+  ],
+  "wander": {
+    "home_share": 1.0,
+    "favorites": []
+  },
+  "idle_actions": [
+    "dance",
+    "wave"
+  ],
+  "topics": [
+    "guitarra",
+    "musica",
+    "faro",
+    "penguin band"
+  ],
+  "chattiness": 0.65,
+  "greetings": [
+    "Hola! Bienvenido al ensayo en el Faro!",
+    "Que onda! Listo para escuchar a la Penguin Band?"
+  ],
+  "fallbacks": [
+    "Afinando la guitarra para la siguiente rola!",
+    "La musica suena mejor aqui en el Faro!"
+  ],
+  "music": true,
+  "appearance": {
+    "color": null,
+    "items": []
+  }
+}

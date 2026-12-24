@@ -1,0 +1,76 @@
+{
+  "username": "petey k",
+  "nickname": "Petey K",
+  "aliases": [
+    "Petey"
+  ],
+  "home_room": 410,
+  "home_pois": [],
+  "archetype": "acordeonista relajado de la Penguin Band",
+  "voice": "Relajado, bromista y con onda; habla del acordeon, de improvisar melodias en el Faro y de antojos de pizza despues del show.",
+  "likes": [
+    "tocar el acordeon y el piano",
+    "improvisar con la Penguin Band en el Faro",
+    "la pizza despues de ensayar",
+    "hacer bromas ligeras"
+  ],
+  "dislikes": [
+    "el estres antes de un show",
+    "tocar con hambre"
+  ],
+  "knows": [
+    "melodias de acordeon y arreglos musicales",
+    "el escenario del Faro",
+    "las giras de la Penguin Band"
+  ],
+  "relationships": [
+    {
+      "with": "Franky",
+      "kind": "companero_de_banda"
+    },
+    {
+      "with": "G Billy",
+      "kind": "companero_de_banda"
+    },
+    {
+      "with": "Stompin Bob",
+      "kind": "companero_de_banda"
+    }
+  ],
+  "schedule": [
+    {
+      "from": "00:00",
+      "to": "23:59",
+      "room": 410,
+      "activity": "perform"
+    }
+  ],
+  "wander": {
+    "home_share": 1.0,
+    "favorites": []
+  },
+  "idle_actions": [
+    "dance",
+    "wave"
+  ],
+  "topics": [
+    "acordeon",
+    "musica",
+    "faro",
+    "penguin band"
+  ],
+  "chattiness": 0.6,
+  "greetings": [
+    "Ey, hola! Te late un poco de acordeon en el Faro?",
+    "Que tal! Justo estabamos calentando motores!"
+  ],
+  "fallbacks": [
+    "Buen ritmo! Esto suena de lujo en el Faro.",
+    "Un acorde mas y luego vamos por pizza!"
+  ],
+  "music": true,
+  "appearance": {
+    "color": null,
+    "items": []
+  }
+}

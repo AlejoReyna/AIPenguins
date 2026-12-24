@@ -25,7 +25,7 @@ ROUTE_CHAT = 'chat'
 _TOPICS = (r'sala|salas|cuarto|lugar|donde|adonde|como llego|como voy|como se llega|mapa'
            r'|evento|eventos|fiesta|teatro|funcion|carrera|trineo|dojo|ninja|horarios?|horas?|cuando|hoy'
            r'|menu|carta|comida|comer|bebida|tomar|pizza|pizzeria|cafe|cafeteria|postre|pedir|pedido|venden|sirven'
-           r'|muelle|plaza|mall|centro|pista|hielo|fuertes|disco|discoteca|lounge|libros|biblioteca|puffle|mascota'
+           r'|muelle|plaza|mall|centro|pista|hielo|fuertes|disco|discoteca|lounge|libros|biblioteca|puffle|mascota|faro|teleferico'
            r'|como (?:juego|se juega|hablo|funciona)|reglas|ayuda|que hay|que se hace|que puedo hacer'
            r'|monedas|regalar|regalas|regalame|objetos|comprar|olvida|olvides|olvidar'
            r'|where|when|event|party|menu|food|drink|room|how do i|what is there|schedule')

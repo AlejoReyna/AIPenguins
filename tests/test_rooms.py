@@ -11,7 +11,9 @@ class RoomTests(unittest.TestCase):
     def test_catalog_has_only_the_three_existing_measured_rooms(self):
         catalog = load_catalog()
         self.assertEqual(catalog.measured_ids(), [110, 120, 330])
-        self.assertEqual(len(catalog.rooms), 14)
+        self.assertEqual(len(catalog.rooms), 16)
+        self.assertIn(200, catalog.rooms)
+        self.assertIn(410, catalog.rooms)
         for room in catalog.rooms.values():
             self.assertTrue(room.source)
             self.assertTrue(room.spawn_source)

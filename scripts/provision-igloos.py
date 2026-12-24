@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT / 'containers/bots'))
 
 from bots.cast import load_cards  # noqa: E402
 
-_USER = re.compile(r'^[a-z0-9]{4,12}$')
+_USER = re.compile(r'^(?!.*  )[a-z0-9][a-z0-9 ]{2,10}[a-z0-9]$')
 
 
 def usernames_from_cast(path):

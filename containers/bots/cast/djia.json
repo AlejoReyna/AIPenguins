@@ -1,4 +1,5 @@
 {
   "username": "djia",
-  "role": "helper"
+  "role": "helper",
+  "enabled": false
 }

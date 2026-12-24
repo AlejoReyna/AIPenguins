@@ -26,17 +26,18 @@ def check_life(root, docker, exec_script, dash, network, label, image,
             '--mount', f'type=bind,source={cast_path},target=/etc/bots-cast,readonly',
             '-e', 'BOTS_PROVIDER_MODE=simulated', '-e', 'BOTS_CAST_DIR=/etc/bots-cast', image])
     fetch = 'import urllib.request\nprint(urllib.request.urlopen("http://bots:9102/metrics",timeout=3).read().decode())'
+    expected = len(ids)
     for _ in range(180):
         try:
             metrics = exec_script(dash, fetch).stdout
             online = [line for line in metrics.splitlines() if line.startswith('bots_connected{')]
-            if len(online) == 26 and all(line.endswith(' 1') for line in online):
+            if len(online) == expected and all(line.endswith(' 1') for line in online):
                 break
         except Exception:
             pass
         time.sleep(.5)
     else:
-        raise RuntimeError('Phase 3 fixture did not connect 26 bodies')
+        raise RuntimeError(f'Phase 3 fixture did not connect {expected} bodies')
     protocol = (root / 'containers/bots/bots/as2.py').read_text()
     report = docker(['exec', '-i', dash, 'python', '-I', '-c', protocol + CLIENTS],
                     input=json.dumps({'humans': observers[:2], 'ids': ids}))
@@ -117,7 +118,8 @@ async def main():
         denied=await reply(second,tito,'Tito vamos al Lounge')
         assert 'me quedo' in denied, 'Second departure should violate the disco minimum'
         members=await roster(second[0])
-        assert {doc['ids']['djia'],tito,doc['ids']['mambo']}<=set(members), 'Disco lost its minimum'
+        cadence = doc['ids'].get('cadence', doc['ids'].get('djia'))
+        assert {cadence, tito, doc['ids']['mambo']} <= set(members), 'Disco lost its minimum'
         # Invitation leases are shortened only in this synthetic fixture.
         await wait_bot(second[0],lola,timeout=35)
         await asyncio.sleep(.7)

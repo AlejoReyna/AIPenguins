@@ -15,6 +15,9 @@ La discoteca, con pista de baile y DJ. Los viernes a las 21:00 (hora del servido
 ## Lounge (sala 121)
 Sala de juegos arriba del Night Club. Tambien se llena durante la fiesta del viernes.
 
+## Ski Village (sala 200)
+El centro de esqui, junto al teleferico hacia la montana. Tia Arctic suele estar aqui buscando noticias para el diario.
+
 ## Ski Hill (sala 230)
 La cima de la montaña. Cada dos horas, en horas pares, hay carrera de trineos. Nevado da consejos de rutas aqui.
 
@@ -32,6 +35,9 @@ La pizzeria. El pizzero cocina y la mesera toma los pedidos en el mostrador.
 
 ## The Mall (sala 340)
 El centro comercial. Todos los dias a las 20:00 (hora del servidor) hay funcion de teatro aqui.
+
+## Lighthouse (sala 410)
+El faro de la isla, con escenario e instrumentos musicales. La Penguin Band toca siempre en este escenario junto al mar.
 
 ## The Dock (sala 800)
 El muelle, a la orilla del mar. Buen lugar para pasear y saludar.

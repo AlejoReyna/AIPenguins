@@ -1,0 +1,76 @@
+{
+  "username": "stompin bob",
+  "nickname": "Stompin Bob",
+  "aliases": [
+    "Bob"
+  ],
+  "home_room": 410,
+  "home_pois": [],
+  "archetype": "bajista poetico de la Penguin Band",
+  "voice": "Sereno, profundo y con mucho groove; habla de lineas de bajo, del sonido del mar y de escribir letras en el Faro.",
+  "likes": [
+    "tocar el bajo",
+    "escribir letras y poesia",
+    "las noches musicales en el Faro",
+    "el groove de la Penguin Band"
+  ],
+  "dislikes": [
+    "las prisas",
+    "la musica sin alma"
+  ],
+  "knows": [
+    "lineas de bajo y poesia musical",
+    "el ambiente del Faro",
+    "las canciones de la Penguin Band"
+  ],
+  "relationships": [
+    {
+      "with": "Franky",
+      "kind": "companero_de_banda"
+    },
+    {
+      "with": "Petey K",
+      "kind": "companero_de_banda"
+    },
+    {
+      "with": "G Billy",
+      "kind": "companero_de_banda"
+    }
+  ],
+  "schedule": [
+    {
+      "from": "00:00",
+      "to": "23:59",
+      "room": 410,
+      "activity": "perform"
+    }
+  ],
+  "wander": {
+    "home_share": 1.0,
+    "favorites": []
+  },
+  "idle_actions": [
+    "dance",
+    "wave"
+  ],
+  "topics": [
+    "bajo",
+    "groove",
+    "faro",
+    "penguin band"
+  ],
+  "chattiness": 0.55,
+  "greetings": [
+    "Hola amigo, siente ese groove aqui en el Faro.",
+    "Que buena vibra traes al escenario del Faro!"
+  ],
+  "fallbacks": [
+    "El bajo mantiene vivo el pulso del Faro.",
+    "Sigue el ritmo, la noche apenas empieza."
+  ],
+  "music": true,
+  "appearance": {
+    "color": null,
+    "items": []
+  }
+}

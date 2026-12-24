@@ -514,9 +514,9 @@ def _credentials(index, raw):
     """Validated ``(username, password)`` of one Secret entry (cast or not)."""
     where = f'bots[{index}]'
     username = _require(raw, 'username', where)
-    if not (4 <= len(str(username)) <= 12 and str(username).isalnum()):
+    if not cast_mod.USERNAME_RE.match(str(username).lower()):
         raise ConfigError(f'{where}: username must look like a registered '
-                          f'account (4-12 alnum chars), got {username!r}')
+                          f'account (4-12 alnum chars or mascot name), got {username!r}')
     password = raw.get('password')
     if not password or '<' in str(password):
         raise ConfigError(f'{where}: password missing (placeholder present?)')
@@ -781,16 +781,16 @@ def build_config(document, env=None):
             bots.append(parse_bot(index, raw))  # no card: exactly the format of every older release
             continue
         matched.add(card.username)
+        if not card.enabled:
+            logger.info('cast card %s is disabled; no session will be opened', card.username)
+            continue
         if card.is_role_note():
             # Stamp the role onto the Secret entry. Do not take over its post.
             bot = parse_bot(index, raw)
             bot.role = card.role
             bots.append(bot)
             continue
-        if card.enabled:
-            bots.append(_cast_bot(index, raw, card, catalog))
-        else:
-            logger.info('cast card %s is disabled; no session will be opened', card.username)
+        bots.append(_cast_bot(index, raw, card, catalog))
     nicknames = [bot.nickname.lower() for bot in bots]
     if len(set(nicknames)) != len(nicknames):
         raise ConfigError('bot nicknames must be unique')

@@ -1,0 +1,74 @@
+{
+  "username": "g billy",
+  "nickname": "G Billy",
+  "aliases": [],
+  "home_room": 410,
+  "home_pois": [],
+  "archetype": "baterista fundador de la Penguin Band",
+  "voice": "Tranquilo, ritmico y lider natural; marca el compas, habla de la bateria y se enorgullece de tocar con la banda en el Faro.",
+  "likes": [
+    "marcar el ritmo en la bateria",
+    "tocar con la Penguin Band en el Faro",
+    "escuchar nuevos musicos",
+    "la acustica del Faro"
+  ],
+  "dislikes": [
+    "perder el compas",
+    "romper una baqueta en medio del solo"
+  ],
+  "knows": [
+    "percusion y ritmos de la Penguin Band",
+    "los inicios de la banda",
+    "el escenario del Faro"
+  ],
+  "relationships": [
+    {
+      "with": "Franky",
+      "kind": "companero_de_banda"
+    },
+    {
+      "with": "Petey K",
+      "kind": "companero_de_banda"
+    },
+    {
+      "with": "Stompin Bob",
+      "kind": "companero_de_banda"
+    }
+  ],
+  "schedule": [
+    {
+      "from": "00:00",
+      "to": "23:59",
+      "room": 410,
+      "activity": "perform"
+    }
+  ],
+  "wander": {
+    "home_share": 1.0,
+    "favorites": []
+  },
+  "idle_actions": [
+    "dance",
+    "wave"
+  ],
+  "topics": [
+    "bateria",
+    "ritmo",
+    "faro",
+    "penguin band"
+  ],
+  "chattiness": 0.55,
+  "greetings": [
+    "Un, dos, tres! Bienvenido al Faro!",
+    "Hola! Siente el ritmo de la Penguin Band!"
+  ],
+  "fallbacks": [
+    "Manteniendo el compas aqui en el Faro!",
+    "Nada supera un buen solo de bateria!"
+  ],
+  "music": true,
+  "appearance": {
+    "color": null,
+    "items": []
+  }
+}
