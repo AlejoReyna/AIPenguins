@@ -6,6 +6,24 @@ On the Pi the embedder needed a 1Gi limit: 768Mi was OOM-killed while it loaded 
 thing even with RAG off: human-addressed replies run through the LangGraph graph below instead
 of the inline code in `Brain.reply`. Behaviour is the same and the 476 existing tests still pass.
 
+## At a glance
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/rag-flow-dark.svg">
+  <img src="images/rag-flow-light.svg" width="480" alt="A question goes through a topic check. Game questions search the knowledge base and pass the top 3 matches to Claude Haiku; anything else goes straight to Claude Haiku. The answer is validated and sent.">
+</picture>
+
+This is the main path only; the full graph, with its local answers and the fallback, is below.
+`validate` is plain code, with no second model call:
+
+| Check | How |
+|---|---|
+| Numbers | Every price, time or number of two digits or more must be in the data the model got. If not, the penguin says it does not know |
+| Links | A regex filter catches links, domains and emails, and a safe local line replaces the reply |
+| Length | Longer than 54 characters: cut at the end of a sentence, clause or word |
+
+[Grounding](#grounding) covers the number check and its limits.
+
 ## What changed
 
 ```mermaid
