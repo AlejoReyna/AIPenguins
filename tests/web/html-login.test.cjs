@@ -35,6 +35,7 @@ test('the page carries the form, the bridge and links to the new pages', () => {
   assert.match(html, /window\.glaciarCreateAccount = \(\) => \{ location\.assign\('\/register\.html'\); return true; \}/);
   assert.match(html, /window\.showRules = \(\) => location\.assign\('\/reglas\.html'\)/);
   assert.match(html, /<a href="\/register\.html">Crear una cuenta gratuita<\/a>/);
+  assert.match(html, /<a href="\/recuperar\.html">¿Olvidaste tu contraseña\?<\/a>/);
   assert.match(html, /<a href="\/reglas\.html">Reglas de AI Penguins<\/a>/);
   assert.match(html, /autocomplete="current-password"/);
 });

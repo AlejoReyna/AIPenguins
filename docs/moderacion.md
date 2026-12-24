@@ -46,10 +46,13 @@ kubectl -n clubpenguin exec postgres-0 -- psql -U houdini -d houdini -c \
 Aparte de esto, los mensajes que un jugador manda a un pingüino de IA pueden quedar en la
 bitácora de diálogos (`human_text`, `docs/bots.md`) mientras su interruptor esté prendido.
 
-## Registro: sin correo y una cuenta por conexión
+## Registro: correo opcional y una cuenta por conexión
 
-El formulario ya no pide correo y el servidor guarda `''` aunque el cliente mande uno.
-En su lugar, `containers/runtime/lab_signup_limit.py` permite **1 cuenta por conexión
+El correo es opcional y solo sirve para recuperar la contraseña. El registro siempre guarda `''`:
+si la persona escribió uno, le llega un enlace, y el correo se guarda cuando lo abre
+(`containers/runtime/lab_account_email.py`, detalles en `docs/operations.md`).
+
+Contra los registros en masa, `containers/runtime/lab_signup_limit.py` permite **1 cuenta por conexión
 cada 24 horas**:
 
 * nginx pasa la IP real (`CF-Connecting-IP` del túnel) en `X-Lab-Client-IP`, y la sobrescribe

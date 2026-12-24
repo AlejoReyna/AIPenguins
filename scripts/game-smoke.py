@@ -68,7 +68,7 @@ class Client:
         self.socket.close()
 
 
-def register(base):
+def register(base, email=None):
     name = 'lab' + ''.join(secrets.choice(string.ascii_lowercase) for _ in range(8))
     password = secrets.token_urlsafe(16)
     opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
@@ -83,7 +83,7 @@ def register(base):
 
     session = post({'action': 'validate_username', 'username': name, 'colour': '1', 'lang': 'es'})['sid'][0]
     post({'action': 'validate_password_email', 'sid': session, 'password': password,
-          'password_confirm': password, 'email': name + '@example.com', 'lang': 'es'})
+          'password_confirm': password, 'email': email or name + '@example.com', 'lang': 'es'})
     return name, password
 
 

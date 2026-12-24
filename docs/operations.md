@@ -62,6 +62,32 @@ kubectl -n clubpenguin create secret generic redis-auth \
 
 To rotate it, replace the Secret and restart `redis`, `login`, `glaciar`, `dash` and `exporter`.
 
+### Password recovery mail (Amazon SES)
+
+`/recuperar.html` mails a reset link and `/correo.html` adds or changes a penguin's address; both
+talk to `containers/runtime/lab_account_email.py` in `dash` through `/account/`. Penguins without a
+confirmed address cannot recover their password this way.
+
+`dash` reads the SMTP credentials from the hand-made Secret `ses-smtp` (`host`, `username`,
+`password`). It is optional: without it the game and signup work, and those pages answer that mail
+is not available. The sender is `no-reply@` the public hostname, so SES must have that domain
+verified (Easy DKIM: three CNAME records) in the region of `host`.
+
+Use an IAM user that can only send from that address (`ses:SendRawEmail` with a `ses:FromAddress`
+condition), and store its SMTP password without printing it:
+
+```bash
+AWS_PROFILE=<profile> python3 scripts/set-mail-key.py --iam-user <user> --region <region> \
+  --expected-node <node> --execute
+kubectl -n clubpenguin rollout restart deployment/dash
+```
+
+The same command rotates the key: it creates the new one, stores it and tells you which old one to
+delete once mail works. Limits: 3 links per penguin and hour, 3 confirmations per address and day,
+20 requests per connection and hour, and 200 messages a day for the whole site
+(`LAB_MAIL_MAX_PER_DAY`). Reset links last one hour, confirmation links 24, and all of them stop
+working when the password changes.
+
 Keep Terraform state in a private directory outside the checkout. Existing deployments must copy
 their populated state to that location before using CD. For a fresh cluster, use Terraform
 directly for the first reviewed plan and apply, with the absolute local backend path and your

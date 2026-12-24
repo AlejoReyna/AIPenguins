@@ -21,6 +21,9 @@
     <p class="ayuda">De 4 a 12 letras y números. Tu puffle de bienvenida se llama Dubstep.</p>
     <div><label for="password">Contraseña:</label>
       <input id="password" type="password" minlength="8" autocomplete="new-password" required></div>
+    <div><label for="email">Correo (opcional):</label>
+      <input id="email" type="email" maxlength="254" autocomplete="email"></div>
+    <p class="ayuda">Solo sirve para recuperar tu contraseña si la olvidas.</p>
     <label class="check"><input type="checkbox" id="reglas" required> Acepto las <a class="enlace-reglas" href="reglas.html">Reglas de AI Penguins</a></label>
     <button class="boton" type="submit">Crear pingüino</button>
   </form>
@@ -90,6 +93,7 @@ form.addEventListener('submit', async event => {
   const boton = form.querySelector('button');
   const name = document.getElementById('name').value.trim();
   const password = document.getElementById('password').value;
+  const email = document.getElementById('email').value.trim();
   const colour = paleta.querySelector('input:checked').value;
   boton.disabled = true;
   decir('Creando tu pingüino…');
@@ -102,8 +106,8 @@ form.addEventListener('submit', async event => {
   };
   try {
     const sesion = await post({action: 'validate_username', username: name, colour, lang: 'es'});
-    await post({action: 'validate_password_email', sid: sesion.get('sid'), nickname: name, password, password_confirm: password, lang: 'es'});
-    decir('¡Tu pingüino está listo! Ya puedes iniciar sesión.');
+    await post({action: 'validate_password_email', sid: sesion.get('sid'), nickname: name, password, password_confirm: password, email, lang: 'es'});
+    decir('¡Tu pingüino está listo! Ya puedes iniciar sesión.' + (email ? ' Abre el enlace que enviamos a tu correo para confirmarlo.' : ''));
     form.reset();
     actualizar();
   } catch (error) { decir(error.message || 'No se pudo crear tu pingüino.', true); }

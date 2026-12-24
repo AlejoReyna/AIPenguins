@@ -47,7 +47,8 @@ class LabOverlayPatchTest(unittest.TestCase):
         self.assertIn('async with db.transaction():', dash_out)
         self.assertIn("request.form.get('puffle_name', '')", dash_out)
         self.assertIn('normalize_welcome_puffle_name', dash_out)
-        # No e-mail is collected; a per-connection limit replaces the e-mail checks.
+        # Signup never stores the e-mail it receives: it only mails a confirmation link, after the account
+        # exists. A per-connection limit replaces the e-mail checks.
         self.assertIn("    email = ''\n", dash_out)
         self.assertNotIn('MAX_ACCOUNT_EMAIL', dash_out)
         self.assertNotIn('parseaddr(email)', dash_out)
@@ -57,6 +58,7 @@ class LabOverlayPatchTest(unittest.TestCase):
         record = dash_out.index('lab_signup_limit.record(app.ctx.redis, signup_key)')
         self.assertLess(check, create)
         self.assertLess(create, record)
+        self.assertLess(record, dash_out.index("lab_account_email.after_signup(penguin, request.form.get('email', ''))"))
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -100,6 +102,13 @@ class LabOverlayPatchTest(unittest.TestCase):
         rename_fn = out[rename_at:out.index('async def handle_get_player_puffles_vanilla')]
         self.assertIn("await puffle.update(name=name.title()).apply()", rename_fn)
         self.assertNotIn('is_protected_puffle_id', rename_fn)
+
+    def test_failed_logins_are_counted_per_penguin_not_for_everybody(self):
+        login = (ROOT / 'vendor/houdini/houdini/handlers/login/login.py').read_bytes()
+        out = patch.transform_houdini('handlers/login/login.py', login)
+        self.assertIn("flood_key = f'{data.username}.flood'", out)
+        self.assertNotIn('ip_addr', out)
+        self.assertLess(out.index('if data is None:'), out.index('flood_key ='), 'unknown names never create a key')
 
     def test_register_form_keeps_welcome_puffle_name_fixed(self):
         html = (ROOT / 'containers/web/register.html').read_text()

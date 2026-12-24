@@ -146,6 +146,34 @@ def added_play_url(before, after, public_hostname):
             and [item for item in new if item.get('name') != 'PLAY_URL'] == old)
 
 
+MAIL_ENV = {'LAB_SMTP_HOST': 'host', 'LAB_SMTP_PASSWORD': 'password', 'LAB_SMTP_USER': 'username'}
+DASH_DEPLOYMENT = 'kubernetes_deployment_v1.runtime["dash"]'
+
+
+def added_mail_env(address, before, after):
+    """Recognize dash gaining exactly the reviewed references to the ses-smtp Secret, and nothing else."""
+    if address != DASH_DEPLOYMENT:
+        return False
+    try:
+        old = before['spec'][0]['template'][0]['spec'][0]['container'][0]['env']
+        new = after['spec'][0]['template'][0]['spec'][0]['container'][0]['env']
+        added = [item for item in new if item.get('name') in MAIL_ENV]
+        if len(added) != len(MAIL_ENV) or [item for item in new if item.get('name') not in MAIL_ENV] != old:
+            return False
+        found = {}
+        for item in added:
+            source, = item['value_from']
+            ref, = source['secret_key_ref']
+            if item.get('value') or any(value for name, value in source.items() if name != 'secret_key_ref'):
+                return False
+            if ref['name'] != 'ses-smtp' or ref.get('optional') is not True:
+                return False
+            found[item['name']] = ref['key']
+        return found == MAIL_ENV
+    except (KeyError, IndexError, TypeError, ValueError):
+        return False
+
+
 def only_cast_cards(address, kind, before, after, unknown):
     """Recognize an update that changes nothing but persona cards (data.<name>.json).
 
@@ -202,6 +230,7 @@ def summarize(plan, public_hostname=None):
             'namespace': namespace,
             'adds_play_url': resource['address'].startswith('kubernetes_deployment_v1.runtime[')
             and added_play_url(before, after, public_hostname),
+            'adds_mail_env': kind == 'update' and added_mail_env(resource['address'], before, after),
             'live_migration_step': live_migration_step(resource['address'], kind, before, after, importing),
             'only_cast_cards': only_cast_cards(resource['address'], kind, before, after, change.get('after_unknown')),
             'restarts': kind in ('update', 'import+update') and any(p.startswith('spec[0].template') for p in paths),
@@ -262,6 +291,10 @@ def classify(changes, live=None, allow_destructive=(), expect=None):
                     paths = [p for p in paths if p != CAST_CHECKSUM_PATH]
                     if not paths:
                         continue
+            if expect == 'images-only' and item.get('adds_mail_env'):
+                paths = [p for p in paths if p != 'spec[0].template[0].spec[0].container[0].env']
+                if not paths:
+                    continue
             web_deadline = item['address'] == 'kubernetes_deployment_v1.web[0]'
             only_images = (item['kind'] == 'update' and paths and all(
                 p.endswith('.image') or (web_deadline and p.endswith('.progress_deadline_seconds'))

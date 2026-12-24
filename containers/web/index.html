@@ -493,6 +493,7 @@
       </form>
       <nav class="lh-enlaces">
         <button type="button" id="lh-volver" hidden>Volver</button>
+        <a href="/recuperar.html">¿Olvidaste tu contraseña?</a>
         <span>¿Todavía no tienes tu pingüino?</span>
         <a href="/register.html">Crear una cuenta gratuita</a>
         <a href="/reglas.html">Reglas de AI Penguins</a>
@@ -746,6 +747,7 @@
       'lh-titulo': 'Log in', 'label[for=lh-nombre]': 'Penguin Name:', 'label[for=lh-pass]': 'Password:',
       '#lh-recordarme + span': 'Remember me on this computer', '#lh-recordar-pass + span': 'Remember my password',
       '.lh-boton': 'Log in', '#lh-volver': 'Back', '.lh-enlaces span': "Don't have a penguin?",
+      '.lh-enlaces a[href="/recuperar.html"]': 'Forgot your password?',
       '.lh-enlaces a[href="/register.html"]': 'Create a free account', '.lh-enlaces a[href="/reglas.html"]': 'AI Penguins Rules',
     };
     class GlaciarHtmlLogin {
@@ -1198,7 +1200,10 @@
       // http://play.clubpenguin.com/es/. Aquí vuelve a esta página, con su ?lang= y sin fragmento: cambiar
       // solo el # no recarga el juego. En el reemplazo, $$ es un $ literal.
       [/^https?:\/\/play\.clubpenguin\.com\/(?:(?:de|en|es|fr|pt|ru)\/)?(?:#.*)?$/,
-       (location.origin + location.pathname + location.search).replace(/\$/g, '$$$$')]
+       (location.origin + location.pathname + location.search).replace(/\$/g, '$$$$')],
+      // «Olvidé mi contraseña» del juego (pingüinos guardados): forgot_password_web de paths.json.
+      [/^https?:\/\/secured\.clubpenguin\.com\/(?:(?:de|es|fr|pt|ru)\/)?penguin\/forgot-password(?:[/?#].*)?$/,
+       location.origin + '/recuperar.html']
     ],
     socketProxy: [
       {host: location.hostname, port: 6112, proxyUrl: socketBase + '/socket/login'},

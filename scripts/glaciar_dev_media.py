@@ -103,6 +103,8 @@ def dev_shell_mounts() -> list[str]:
         f'{ROOT}/containers/web/index.html:/srv/play/index.html:ro',
         f'{ROOT}/containers/web/puffle.html:/srv/play/puffle/index.html:ro',
         f'{ROOT}/containers/web/register.html:/srv/play/register.html:ro',
+        f'{ROOT}/containers/web/recuperar.html:/srv/play/recuperar.html:ro',
+        f'{ROOT}/containers/web/correo.html:/srv/play/correo.html:ro',
         f'{ROOT}/containers/web/reglas.html:/srv/play/reglas.html:ro',
         f'{ROOT}/containers/web/cuenta:/srv/play/cuenta:ro',
         f'{ROOT}/containers/web/default.conf:/etc/nginx/conf.d/default.conf:ro',
