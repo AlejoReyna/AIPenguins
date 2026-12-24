@@ -30,6 +30,8 @@ elif mode == 'dialog':
 elif mode == 'dash':
     os.chdir('/app/dash')
     sys.path.insert(0, '/app/dash')
+    import lab_account_email
+    lab_account_email.install()
     sys.argv = ['bootstrap.py', '--config', 'lab_config.py']
     runpy.run_path('bootstrap.py', run_name='__main__')
 elif mode in ('login', 'world'):

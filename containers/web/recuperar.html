@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#2b6ec1">
+<title>Recupera tu contraseña | AIPenguins</title>
+<link rel="stylesheet" href="/cuenta/estilo.css">
+<!-- Aquí y no en estilo.css: su form{display:grid} anula «hidden», y una copia vieja en caché mostraría los dos formularios. -->
+<style>[hidden]{display:none!important}</style>
+</head>
+<body>
+<main>
+  <h1 id="titulo">Recupera tu contraseña</h1>
+  <form id="pedir" novalidate>
+    <div><label for="name">Nombre del pingüino:</label>
+      <input id="name" type="text" maxlength="12" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></div>
+    <div><label for="email">Correo:</label>
+      <input id="email" type="email" maxlength="254" autocomplete="email" required></div>
+    <p class="ayuda">Te mandaremos un enlace al correo guardado en tu pingüino. Si no tiene uno, no llegará nada.</p>
+    <button class="boton" type="submit">Enviar enlace</button>
+  </form>
+  <form id="elegir" novalidate hidden>
+    <div><label for="password">Contraseña nueva:</label>
+      <input id="password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required></div>
+    <p class="ayuda">Al menos 8 caracteres.</p>
+    <div><label for="repetir">Escríbela otra vez:</label>
+      <input id="repetir" type="password" minlength="8" maxlength="128" autocomplete="new-password" required></div>
+    <button class="boton" type="submit">Guardar</button>
+  </form>
+  <p id="estado" role="status"></p>
+  <nav class="enlaces">
+    <a href="/">Iniciar sesión</a>
+    <span class="pregunta">¿Tu pingüino no tiene correo?</span>
+    <a href="/correo.html">Agregar un correo</a>
+  </nav>
+</main>
+<script>
+{
+const pedir = document.getElementById('pedir');
+const elegir = document.getElementById('elegir');
+const estado = document.getElementById('estado');
+const decir = (texto, error = false) => { estado.textContent = texto; estado.classList.toggle('error', error); };
+// El enlace del correo trae el código tras «#»: el navegador nunca lo manda en la dirección.
+const codigo = () => new URLSearchParams(location.hash.slice(1)).get('t');
+const mostrar = () => {
+  const conEnlace = Boolean(codigo());
+  pedir.hidden = conEnlace;
+  elegir.hidden = !conEnlace;
+  document.getElementById('titulo').textContent = conEnlace ? 'Elige una contraseña nueva' : 'Recupera tu contraseña';
+  decir('');
+};
+window.addEventListener('hashchange', mostrar);
+mostrar();
+
+const enviar = async (form, ruta, campos, espera, listo) => {
+  const boton = form.querySelector('button');
+  boton.disabled = true;
+  decir(espera);
+  try {
+    const respuesta = await fetch(ruta, {method: 'POST', body: new URLSearchParams(campos)});
+    if (respuesta.status === 429) throw new Error('Demasiados intentos. Espera un rato y vuelve a probar.');
+    const datos = await respuesta.json().catch(() => ({}));
+    if (!respuesta.ok) throw new Error(datos.error || 'No se pudo completar. Inténtalo más tarde.');
+    listo(datos);
+  } catch (error) {
+    decir(error instanceof TypeError ? 'No hay conexión. Inténtalo de nuevo.' : error.message, true);
+  } finally { boton.disabled = false; }
+};
+
+pedir.addEventListener('submit', event => {
+  event.preventDefault();
+  if (!pedir.reportValidity()) return;
+  const campos = {name: document.getElementById('name').value.trim(), email: document.getElementById('email').value.trim()};
+  enviar(pedir, '/account/recover', campos, 'Enviando…', () => {
+    pedir.hidden = true;
+    decir('Si el nombre y el correo coinciden, te llegará un enlace en unos minutos. Vale por una hora. Revisa también el correo no deseado.');
+  });
+});
+
+elegir.addEventListener('submit', event => {
+  event.preventDefault();
+  if (!elegir.reportValidity()) return;
+  const password = document.getElementById('password').value;
+  if (password !== document.getElementById('repetir').value) { decir('Las contraseñas no son iguales.', true); return; }
+  enviar(elegir, '/account/reset', {token: codigo(), password}, 'Guardando…', datos => {
+    elegir.reset();
+    elegir.hidden = true;
+    history.replaceState(null, '', location.pathname);
+    decir(`¡Listo, ${datos.name}! Ya puedes iniciar sesión con tu contraseña nueva.`);
+  });
+});
+}
+</script>
+</body>
+</html>

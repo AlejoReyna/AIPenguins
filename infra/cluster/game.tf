@@ -322,6 +322,21 @@ resource "kubernetes_deployment_v1" "runtime" {
               }
             }
           }
+          # Password recovery mail (Amazon SES). The Secret is made by hand, like redis-auth, but it
+          # is optional: without it dash runs and only the mail routes answer "not available".
+          dynamic "env" {
+            for_each = each.key == "dash" ? { LAB_SMTP_HOST = "host", LAB_SMTP_PASSWORD = "password", LAB_SMTP_USER = "username" } : {}
+            content {
+              name = env.key
+              value_from {
+                secret_key_ref {
+                  name     = "ses-smtp"
+                  key      = env.value
+                  optional = true
+                }
+              }
+            }
+          }
           dynamic "env_from" {
             for_each = each.key == "exporter" ? [] : [1]
             content {

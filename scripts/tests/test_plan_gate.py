@@ -267,6 +267,39 @@ class RegistryMigrationTests(unittest.TestCase):
                                           expect='registry-migration')['blocked'])
 
 
+class MailCredentialsTests(unittest.TestCase):
+    ENV = 'kubernetes_deployment_v1.runtime["dash"]'
+
+    def plan(self, address=ENV, changes=None):
+        def item(name, key, more=None):
+            return {'name': name, 'value': '', 'value_from': [{'config_map_key_ref': [], 'field_ref': [], 'secret_key_ref': [
+                {'name': 'ses-smtp', 'key': key, 'optional': True, **(more or {})}]}]}
+        change = deployment(address, 'rt-1', 'rt-2', 'dash')
+        for side in ('before', 'after'):
+            change['change'][side]['spec'][0]['template'][0]['spec'][0]['container'][0]['env'] = [
+                {'name': 'MODE', 'value': 'dash', 'value_from': []}]
+        env = change['change']['after']['spec'][0]['template'][0]['spec'][0]['container'][0]['env']
+        env += [item('LAB_SMTP_HOST', 'host'), item('LAB_SMTP_PASSWORD', 'password', changes), item('LAB_SMTP_USER', 'username')]
+        return change, env
+
+    def blocked(self, change):
+        return gate([change], expect='images-only')[1]['blocked']
+
+    def test_dash_may_gain_the_optional_mail_secret_with_its_release(self):
+        self.assertEqual(self.blocked(self.plan()[0]), [])
+
+    def test_anything_else_in_the_environment_is_blocked(self):
+        for changes in ({'name': 'postgres-credentials'}, {'key': 'host'}, {'optional': False}):
+            self.assertTrue(self.blocked(self.plan(changes=changes)[0]), changes)
+        for edit in (lambda env: env.append({'name': 'OTHER', 'value': 'x', 'value_from': []}),
+                     lambda env: env[0].update(value='login'), lambda env: env.pop(),
+                     lambda env: env[1].update(value='literal')):
+            change, env = self.plan()
+            edit(env)
+            self.assertTrue(self.blocked(change))
+        self.assertTrue(self.blocked(self.plan('kubernetes_deployment_v1.runtime["login"]')[0]))
+
+
 class NoSecretsTests(unittest.TestCase):
     def test_rendering_and_summary_never_include_attribute_values(self):
         after = {'metadata': [{'namespace': 'clubpenguin'}], 'data': {'POSTGRES_PASSWORD': SECRET}}

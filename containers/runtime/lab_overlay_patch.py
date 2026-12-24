@@ -1,4 +1,4 @@
-"""Lab overlays on pinned dash/houdini sources (starting coins, welcome puffle)."""
+"""Lab overlays on pinned dash/houdini sources (starting coins, welcome puffle, login limit, e-mail)."""
 import argparse
 import hashlib
 from pathlib import Path
@@ -7,6 +7,7 @@ STARTING_COINS = 10_000
 
 HOUDINI_FILES = {
     'data/penguin.py': '7198ab515937e880210461798fb9684df857e2578a280a5230ba599784b716da',
+    'handlers/login/login.py': 'ece95a8a2931524c7c2a08021b5459786609b8d1a832af29204a1f0f01d78054',
     'handlers/play/pet.py': '40cc0e91471a7cc2c28617c3092f8b10051201905790427a709cad3bd6b216bf',
 }
 
@@ -115,6 +116,12 @@ def transform_houdini(name, data):
                 f'{col} = db.Column(db.Boolean, nullable=False, server_default=db.text("false"))',
                 f'{col} = db.Column(db.Boolean, nullable=False, server_default=db.text("true"))',
             )
+    elif name == 'handlers/login/login.py':
+        # Every player reaches the game through the WebSocket proxy, so they all share its
+        # address: five wrong passwords from anyone locked everybody out for an hour.
+        # Count them per penguin; lab_account_email clears the count on a password reset.
+        source = once(source, "    ip_addr = p.peer_name[0]\n    flood_key = f'{ip_addr}.flood'\n",
+                      "    flood_key = f'{data.username}.flood'\n")
     elif name == 'handlers/play/pet.py':
         source = once(
             source,
@@ -237,14 +244,18 @@ def transform_dash(name, data):
             '    penguin = await Penguin.create(username=username.lower(), nickname=display_name, password=password, email=email,\n'
             '                                   color=int(color), coins=app.config.STARTING_COINS,\n',
         )
-        # No e-mail is collected: whatever the form sends is dropped and an empty string
-        # is stored. In its place, a per-connection limit (lab_signup_limit) stops bulk signups.
-        source = once(source, 'from lab_welcome_puffle import', 'import lab_signup_limit\nfrom lab_welcome_puffle import')
+        # The e-mail is optional and signup always stores an empty string: lab_account_email
+        # mails a link and stores the address once its owner opens it. A per-connection limit
+        # (lab_signup_limit) stops bulk signups.
+        source = once(source, 'from lab_welcome_puffle import',
+                      'import lab_account_email\nimport lab_signup_limit\nfrom lab_welcome_puffle import')
         source = once(source, LEGACY_EMAIL_CHECKS, LEGACY_SIGNUP_LIMIT)
         source = once(
             source,
             '\n    if not app.config.ACTIVATE_PLAYER:\n',
-            '\n    await lab_signup_limit.record(app.ctx.redis, signup_key)\n\n    if not app.config.ACTIVATE_PLAYER:\n',
+            '\n    await lab_signup_limit.record(app.ctx.redis, signup_key)\n'
+            "    await lab_account_email.after_signup(penguin, request.form.get('email', ''))\n"
+            '\n    if not app.config.ACTIVATE_PLAYER:\n',
         )
     elif name == 'routes/create/vanilla.py':
         source = once(

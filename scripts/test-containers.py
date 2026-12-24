@@ -13,6 +13,7 @@ Checks, in order:
   5. With --web-tag: nginx -> proxy -> login works for allowed origins, refuses other
      origins and paths, serves /healthz and /servers.xml, and registration works
      through nginx (the route the browser uses).
+     Password recovery by e-mail works with a fake SMTP server inside the dash container.
   6. With --bots-tag: the bots image writes a dialog-log line when the switch file
      is true and writes nothing when it is false. The bench calls emit itself;
      The bench calls emit directly. With --igloos it also checks real igloo
@@ -30,6 +31,7 @@ import tempfile
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import account_email_integration  # noqa: E402
 import lablib  # noqa: E402
 
 root = Path(__file__).resolve().parents[1]
@@ -163,6 +165,8 @@ try:
             extra = list(puffle_extra if mode == 'world' else [])
             if args.live_cast and mode in ('login', 'world'):
                 extra += ['-e', 'WORLD_CAPACITY=60']
+            if mode == 'dash':
+                extra += account_email_integration.DASH_ENV
             start(alias, runtime, mode, extra=extra)
         start('proxy', runtime, 'proxy')
         if not args.live_cast or args.puffle:
@@ -221,6 +225,8 @@ try:
             exec_script(dash, probe, '--url', 'ws://web:8080/socket/unknown', '--origin', 'http://localhost', '--expect-reject')
             print('PASS: nginx -> proxy -> login accepts allowed origins and refuses other origins and paths.')
             print(exec_script(dash, smoke, '--dash-url', 'http://web:8080').stdout.strip().replace('PASS:', 'PASS (via nginx):', 1))
+        account_email_integration.check_account_email(
+            root, exec_script, dash, 'http://web:8080' if args.web_tag else 'http://dash:3000')
         if args.bots_tag:
             if args.live_cast:
                 from live_bots_integration import check_live_bots as check_bots
