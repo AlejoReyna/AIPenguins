@@ -1192,7 +1192,14 @@
     splashScreen: false, preloader: false,
     allowFullscreen: true, scale: 'showAll', forceScale: true, letterbox: 'off',
     backgroundColor: '#00529b',
-    urlRewriteRules: [[/^http:\/\/localhost(?::\d+)?\//, location.origin + '/']],
+    urlRewriteRules: [
+      [/^http:\/\/localhost(?::\d+)?\//, location.origin + '/'],
+      // El botón del aviso de inactividad (y los de desconexión o expulsión) abre el client_web de paths.json,
+      // http://play.clubpenguin.com/es/. Aquí vuelve a esta página, con su ?lang= y sin fragmento: cambiar
+      // solo el # no recarga el juego. En el reemplazo, $$ es un $ literal.
+      [/^https?:\/\/play\.clubpenguin\.com\/(?:(?:de|en|es|fr|pt|ru)\/)?(?:#.*)?$/,
+       (location.origin + location.pathname + location.search).replace(/\$/g, '$$$$')]
+    ],
     socketProxy: [
       {host: location.hostname, port: 6112, proxyUrl: socketBase + '/socket/login'},
       {host: location.hostname, port: 9876, proxyUrl: socketBase + '/socket/world'}
