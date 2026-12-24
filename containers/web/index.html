@@ -1202,9 +1202,26 @@
     ],
     socketProxy: [
       {host: location.hostname, port: 6112, proxyUrl: socketBase + '/socket/login'},
-      {host: location.hostname, port: 9876, proxyUrl: socketBase + '/socket/world'}
+      {host: location.hostname, port: 9876, proxyUrl: socketBase + '/socket/world'},
+      // Sin servers.xml (ver servidoresXml) el juego usa las direcciones de reserva de global_crumbs.swf: 127.0.0.1,
+      // login en 6112 y mundo en 9875 o 9877. Sin estas reglas no conecta, y a los 30 s culpa a Flash Player.
+      {host: '127.0.0.1', port: 6112, proxyUrl: socketBase + '/socket/login'},
+      {host: '127.0.0.1', port: 9875, proxyUrl: socketBase + '/socket/world'},
+      {host: '127.0.0.1', port: 9877, proxyUrl: socketBase + '/socket/world'}
     ]
   };
+
+  // servers.swf pide servers.xml sin esperarlo, y el juego copia la dirección del login al terminar de arrancar:
+  // si la respuesta llegaba después (con los SWF en caché bastan 200 ms), no conectaba hasta recargar la página.
+  // Por eso se pide aquí desde el principio y el juego lo lee de memoria. Si falla o tarda más de 5 s, recibe una
+  // URL que no carga y se queda con las direcciones de reserva: una respuesta tardía borraría su lista de servidores.
+  const servidoresXml = Promise.race([
+    fetch('/servers.xml', {cache: 'no-store'}).then(r => {
+      if (!r.ok) throw new Error('servers.xml: ' + r.status);
+      return r.blob();
+    }).then(xml => URL.createObjectURL(xml)),
+    new Promise((_, falla) => setTimeout(falla, 5000)),
+  ]).catch(() => 'blob:' + location.origin + '/sin-servers-xml');
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('/sw.js')
@@ -1273,6 +1290,7 @@
         if (!r.ok) throw new Error('No se pudo verificar el cliente.');
         return r.json();
       });
+      window.RufflePlayer.config.urlRewriteRules.unshift([/^(?:.*\/)?servers\.xml(?:\?.*)?$/, await servidoresXml]);
       // A new query also bypasses media cached by the previous service worker.
       window.RufflePlayer.config.urlRewriteRules.unshift([
         /^(?:.*\/)?engine\.swf(?:\?.*)?$/,
